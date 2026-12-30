@@ -10,6 +10,7 @@
 #include <GraphicsItems/ChoiceGraphicsItem.h>
 #include <GraphicsItems/StateGraphicsItem.h>
 #include <GraphicsItems/TransitionGraphicsItem.h>
+#include <Mermaid/StateMermaidImporter.h>
 #include <Model/ItemTypes.h>
 #include <ToolBoxScenes/SMToolBoxScene.h>
 
@@ -674,4 +675,88 @@ void TestI_DiagramContainer::exportToMermaid()
     QFile l_File(l_Dir.filePath(output));
     QCOMPARE(l_File.open(QIODevice::ReadOnly), success);
     QCOMPARE(l_File.isOpen() ? l_File.readAll() : QByteArray(), success ? mermaid.toUtf8() : QByteArray());
+}
+
+// Reads state diagrams, unlike the other one
+class ImportingDiagram: public Diagram
+{
+public:
+    bool fromMermaid(const QString& p_Mermaid, DiagramModel& p_rModel, QStringList& p_rRemarks) const
+    {
+        return StateMermaidImporter().fromMermaid(p_Mermaid, p_rModel, p_rRemarks);
+    }
+};
+
+void TestI_DiagramContainer::importMermaid()
+{
+    ImportingDiagram l_Diagram;
+    QStringList l_Remarks;
+    QVERIFY(l_Diagram.importMermaid("stateDiagram-v2\n[*] --> A\nA --> B : go\ndirection LR", l_Remarks));
+    QCOMPARE(int(l_Remarks.count()), 1);
+    // Two states, the initial one, and two transitions
+    QCOMPARE(int(l_Diagram.getAllSelectables().count()), 5);
+    QCOMPARE(l_Diagram.m_changedCount, 1U);
+    QVERIFY(l_Diagram.sceneRect().contains(l_Diagram.itemsBoundingRect()));
+
+    // Everything at once
+    l_Diagram.undo();
+    QCOMPARE(int(l_Diagram.getAllSelectables().count()), 0);
+    l_Diagram.redo();
+    QCOMPARE(int(l_Diagram.getAllSelectables().count()), 5);
+}
+
+void TestI_DiagramContainer::importMermaidWithoutEffect_data()
+{
+    QTest::addColumn<QString>("mermaid");
+    QTest::addColumn<bool>("success");
+    QTest::newRow("another type") << "classDiagram\nclass A" << false;
+    QTest::newRow("empty diagram") << "stateDiagram-v2" << true;
+}
+void TestI_DiagramContainer::importMermaidWithoutEffect()
+{
+    QFETCH(QString, mermaid);
+    QFETCH(bool, success);
+    ImportingDiagram l_Diagram;
+    QStringList l_Remarks;
+    QCOMPARE(l_Diagram.importMermaid(mermaid, l_Remarks), success);
+    QVERIFY(l_Diagram.getAllSelectables().isEmpty());
+    QCOMPARE(l_Diagram.m_changedCount, 0U);
+
+    // Diagrams which do not exist in mermaid
+    Diagram l_NotSupported;
+    QVERIFY(!l_NotSupported.importMermaid("stateDiagram-v2\nA", l_Remarks));
+}
+
+void TestI_DiagramContainer::importMermaidBelow()
+{
+    // Even when the previous content is very large, nothing is put into it
+    ImportingDiagram l_Diagram;
+    StateGraphicsItem* l_Previous = new StateGraphicsItem(QPoint(5000, 5000), 6000, 2000);
+    l_Previous->registerDiagramContainer(&l_Diagram);
+    l_Diagram.addContainer(l_Previous);
+    const QRect l_PreviousArea = l_Previous->getCollisionRectangle();
+
+    QStringList l_Remarks;
+    // Twice, as names and identifiers can be the same
+    for( int i_count = 1; i_count <= 2; i_count++ )
+    {
+        QVERIFY(l_Diagram.importMermaid("stateDiagram-v2\nA --> B", l_Remarks));
+        QCOMPARE(int(l_Diagram.getAllSelectables().count()), 1 + 3 * i_count);
+        QCOMPARE(l_Previous->getCollisionRectangle(), l_PreviousArea);
+        QVERIFY(l_Previous->getAllSelectables().isEmpty());
+    }
+    QList<QRect> l_Areas;
+    for( const I_Selectable* i_item: l_Diagram.getAllSelectables() )
+    {
+        if( nullptr == dynamic_cast<const StateGraphicsItem*>(i_item) )
+        {
+            continue;
+        }
+        for( const QRect& i_area: l_Areas )
+        {
+            QVERIFY(!i_area.intersects(i_item->getCollisionRectangle()));
+        }
+        l_Areas.append(i_item->getCollisionRectangle());
+    }
+    QCOMPARE(int(l_Areas.count()), 5);
 }

@@ -19,6 +19,7 @@
 #include <Engine/I_LoadFileConfigurationListener.h>
 #include <Engine/I_CloseWithoutSavingConfigurationListener.h>
 #include <Engine/I_ExportConfigurationListener.h>
+#include <Engine/I_ImportConfigurationListener.h>
 #include <Engine/I_FileManager.h>
 
 
@@ -26,7 +27,8 @@ class MainWindow : public QMainWindow,
         public I_SaveFileConfigurationListener,
         public I_LoadFileConfigurationListener,
         public I_CloseWithoutSavingConfigurationListener,
-        public I_ExportConfigurationListener
+        public I_ExportConfigurationListener,
+        public I_ImportConfigurationListener
 {
     Q_OBJECT
 
@@ -71,6 +73,10 @@ public:
     void fileSelectedForExport(ExportFormat p_Format, QString p_File);
     void exportCanceled();
 
+    // I_ImportConfigurationListener
+    void fileSelectedForImport(QString p_File);
+    void importCanceled();
+
 private slots:
     void NextButtonPressed();
     void PrevButtonPressed();
@@ -88,6 +94,7 @@ private slots:
     void shareMenuClicked();
     void findMenuClicked();
     void exportMenuClicked();
+    void importMenuClicked();
 
 public slots:
     void closeEvent(QCloseEvent* p_event) override;

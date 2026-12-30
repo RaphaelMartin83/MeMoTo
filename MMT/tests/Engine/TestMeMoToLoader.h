@@ -19,4 +19,5 @@ private slots:
     void versionIsWritten();
     void versionIsChecked_data();
     void versionIsChecked();
+    void textFile();
 };

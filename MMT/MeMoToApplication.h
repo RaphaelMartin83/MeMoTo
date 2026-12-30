@@ -35,6 +35,7 @@ public:
     static const QString& getMermaidToCreate();
     // The application only writes files, without any window
     static bool isExportAsked();
+    static const QString& getMermaidToImport();
     static const QString& getServerIP();
     static const quint16& getServerPort();
     static const quint16& getCollaborativePort();
@@ -52,6 +53,7 @@ public:
 
     bool saveDiagrams();
     bool loadDiagrams();
+    int importMermaid(const QString& p_FileName);
 
     void setFileName(const QString& p_FileName);
     const QString& getFileName() const;
@@ -65,6 +67,8 @@ private:
     void createAndHandleArguments();
     // Returns false if there was a file to load, but it failed
     bool loadFileIfNeeded();
+    // Same, for the mermaid file to add
+    bool importMermaidIfNeeded();
     static void focusItemIfAsked();
     static void autoConnectIfAsked();
     // All return the exit code of the application
@@ -76,6 +80,7 @@ private:
 
     static QString sm_OutputString;
     static QString sm_MermaidOutput;
+    static QString sm_MermaidInput;
     static QString sm_DefaultDiagram;
     static QString sm_FocusOn;
     static quint32 sm_Period;

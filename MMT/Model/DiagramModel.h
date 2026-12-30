@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QMap>
+#include <QPoint>
 #include <QString>
 
 #include <memory>
@@ -25,6 +26,9 @@ public:
     QStringList getTypes() const;
     QList<Item> getItems(const QString& p_Type) const;
     bool isEmpty() const;
+
+    // Moves every item, their content, and the paths which are forced
+    void translate(const QPoint& p_Offset);
 
     QJsonObject toJson() const;
     // Replaces the content. The types which are not known are ignored.

@@ -79,3 +79,10 @@ void TestStateConfiguration::noListener()
     l_Config.OKPressed();
     l_Config.CancelPressed();
 }
+
+void TestStateConfiguration::colorWithoutName()
+{
+    StateConfiguration l_Config;
+    l_Config.setColor("#ff9966");
+    QCOMPARE(l_Config.getColor(), QColor(255, 153, 102));
+}

@@ -32,6 +32,32 @@ bool DiagramModel::isEmpty() const
     return m_Items.isEmpty();
 }
 
+void DiagramModel::translate(const QPoint& p_Offset)
+{
+    for( const QList<Item>& i_items: m_Items )
+    {
+        for( const Item& i_item: i_items )
+        {
+            i_item->m_Position += p_Offset;
+
+            ContainerModel* l_Container = dynamic_cast<ContainerModel*>(i_item.get());
+            if( nullptr != l_Container )
+            {
+                l_Container->m_Contained.translate(p_Offset);
+            }
+
+            ConnectorModel* l_Connector = dynamic_cast<ConnectorModel*>(i_item.get());
+            if( nullptr != l_Connector )
+            {
+                for( QPoint& i_point: l_Connector->m_ForcedPath )
+                {
+                    i_point += p_Offset;
+                }
+            }
+        }
+    }
+}
+
 QJsonObject DiagramModel::toJson() const
 {
     QJsonObject l_Ret;

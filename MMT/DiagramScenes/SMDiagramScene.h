@@ -18,6 +18,7 @@ public:
     unsigned int getDiagramMaxWidth() const;
     unsigned int getDiagramMaxHeight() const;
     QString toMermaid() const;
+    bool fromMermaid(const QString& p_Mermaid, DiagramModel& p_rModel, QStringList& p_rRemarks) const;
 
     // I_Serializable
     QString getSerializableName() const;

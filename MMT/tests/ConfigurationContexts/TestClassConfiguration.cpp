@@ -110,3 +110,10 @@ void TestClassConfiguration::noListener()
     l_Config.OKPressed();
     l_Config.CancelPressed();
 }
+
+void TestClassConfiguration::colorWithoutName()
+{
+    ClassConfiguration l_Config;
+    l_Config.setColor("#ff9966");
+    QCOMPARE(l_Config.getColor(), QColor(255, 153, 102));
+}

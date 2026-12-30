@@ -1,6 +1,7 @@
 #include <QCommandLineParser>
 #include <QFile>
 
+#include <Engine/ErrorDisplayer.h>
 #include <Engine/MeMoToLoader.h>
 #include <CommonGraphics/ConfigWidget.h>
 #include <Sharing/SharingManager.h>
@@ -13,6 +14,7 @@
 QString MeMoToApplication::sm_DefaultDiagram("");
 QString MeMoToApplication::sm_OutputString("");
 QString MeMoToApplication::sm_MermaidOutput("");
+QString MeMoToApplication::sm_MermaidInput("");
 QString MeMoToApplication::sm_FocusOn("");
 quint32 MeMoToApplication::sm_Period(60000);
 QString MeMoToApplication::sm_ServerIP("");
@@ -52,10 +54,11 @@ int MeMoToApplication::exec()
 
     createDiagrams();
     const bool l_isLoaded = loadFileIfNeeded();
+    const bool l_isImported = importMermaidIfNeeded();
 
     if( isExportAsked() )
     {
-        return l_isLoaded ? runExports() : EXIT_FAILURE;
+        return (l_isLoaded && l_isImported) ? runExports() : EXIT_FAILURE;
     }
     if( isServer() )
     {
@@ -134,6 +137,11 @@ bool MeMoToApplication::isExportAsked()
     return ("" != getPNGToCreate()) || ("" != getMermaidToCreate());
 }
 
+const QString& MeMoToApplication::getMermaidToImport()
+{
+    return sm_MermaidInput;
+}
+
 const QString& MeMoToApplication::getServerIP()
 {
     return sm_ServerIP;
@@ -191,7 +199,11 @@ void MeMoToApplication::setApplicationData(const QJsonObject& p_Data)
 void MeMoToApplication::diagramChanged()
 {
     m_hasChangesUnsaved = true;
-    sm_MW->updateTitle();
+    // There is none yet when a file is imported at startup
+    if( nullptr != sm_MW )
+    {
+        sm_MW->updateTitle();
+    }
     SharingManager::getInstance().pushModifications();
 }
 
@@ -245,6 +257,31 @@ bool MeMoToApplication::loadDiagrams()
     return true;
 }
 
+int MeMoToApplication::importMermaid(const QString& p_FileName)
+{
+    QByteArray l_Content;
+    if( !MeMoToLoader::loadFromFile(QFile(p_FileName), l_Content) )
+    {
+        return -1;
+    }
+
+    for( int i_diagram = 0; i_diagram < sm_Diagrams.count(); i_diagram++ )
+    {
+        QStringList l_Remarks;
+        if( sm_Diagrams[i_diagram]->importMermaid(QString::fromUtf8(l_Content), l_Remarks) )
+        {
+            if( !l_Remarks.isEmpty() )
+            {
+                ErrorDisplayer::displayError("Some lines are not fully imported", l_Remarks.join('\n'));
+            }
+            return i_diagram;
+        }
+    }
+
+    ErrorDisplayer::displayError("Not imported!", p_FileName + " is not a mermaid class diagram or state diagram");
+    return -1;
+}
+
 void MeMoToApplication::setFileName(const QString& p_FileName)
 {
     m_FileName = p_FileName;
@@ -287,6 +324,12 @@ void MeMoToApplication::createAndHandleArguments()
                                              "Output mermaid file",
                                              "");
     l_Parser.addOption(l_MermaidOutputOption);
+
+    QCommandLineOption l_MermaidInputOption("import-mermaid",
+                                            "MeMoTo will add the class diagram or the state diagram of the given mermaid file to the opened diagrams, and open on it. Can be used with the output options",
+                                            "Mermaid file to import",
+                                            "");
+    l_Parser.addOption(l_MermaidInputOption);
 
     QCommandLineOption l_DefaultDiagram("default-diagram",
                                         "MeMoTo will open on the given diagram, can be ClassDiagram or StateMachine",
@@ -332,6 +375,7 @@ void MeMoToApplication::createAndHandleArguments()
     // Retrieve value arguments
     sm_OutputString = l_Parser.value(l_SvgOutputOption);
     sm_MermaidOutput = l_Parser.value(l_MermaidOutputOption);
+    sm_MermaidInput = l_Parser.value(l_MermaidInputOption);
     sm_DefaultDiagram = l_Parser.value(l_DefaultDiagram);
     sm_FocusOn = l_Parser.value(l_FocusOption);
 
@@ -375,6 +419,24 @@ void MeMoToApplication::createAndHandleArguments()
 bool MeMoToApplication::loadFileIfNeeded()
 {
     return ("" == m_FileName) || loadDiagrams();
+}
+
+bool MeMoToApplication::importMermaidIfNeeded()
+{
+    if( "" == getMermaidToImport() )
+    {
+        return true;
+    }
+
+    const int l_diagram = importMermaid(getMermaidToImport());
+    if( -1 == l_diagram )
+    {
+        return false;
+    }
+
+    // What has been imported is what has to be displayed or exported
+    sm_DefaultDiagram = sm_Diagrams[l_diagram]->getSerializableName();
+    return true;
 }
 
 void MeMoToApplication::focusItemIfAsked()

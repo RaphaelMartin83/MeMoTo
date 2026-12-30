@@ -8,6 +8,7 @@
 #include <ConfigurationContexts/CloseWithoutSavingConfiguration.h>
 #include <ConfigurationContexts/ExportConfiguration.h>
 #include <ConfigurationContexts/FindConfiguration.h>
+#include <ConfigurationContexts/ImportConfiguration.h>
 #include <ConfigurationContexts/LoadFileConfiguration.h>
 #include <ConfigurationContexts/SaveFileConfiguration.h>
 #include <ConfigurationContexts/SharingConfiguration.h>
@@ -28,6 +29,7 @@ public:
     virtual bool hasChangesUnsaved() const { return m_hasChanges; }
     virtual bool saveDiagrams() { m_saveCount++; return m_isWorking; }
     virtual bool loadDiagrams() { m_loadCount++; return m_isWorking; }
+    virtual int importMermaid(const QString& p_FileName) { m_Imported.append(p_FileName); return m_isWorking ? 1 : -1; }
     virtual void setFileName(const QString& p_FileName) { m_FileName = p_FileName; }
     virtual const QString& getFileName() const { return m_FileName; }
 
@@ -36,6 +38,7 @@ public:
     unsigned int m_saveCount = 0U;
     unsigned int m_loadCount = 0U;
     QString m_FileName;
+    QStringList m_Imported;
 };
 
 class FakeListener: public I_MainWindowListener
@@ -618,4 +621,34 @@ void TestMainWindow::dragLeave()
     QDragLeaveEvent l_Event;
     s_Window->dragLeaveEvent(&l_Event);
     QVERIFY(s_First->getView()->isVisible());
+}
+
+void TestMainWindow::importMermaid()
+{
+    QTemporaryDir l_Dir;
+    const QString l_File = l_Dir.filePath("diagram.mmd");
+    QVERIFY(QFile(l_File).open(QIODevice::WriteOnly));
+
+    triggerMenu("Import mermaid...");
+    ImportConfiguration* l_Config = opened<ImportConfiguration>();
+    QVERIFY(nullptr != l_Config);
+    findButton(*l_Config, "Cancel")->click();
+    QVERIFY(nullptr == opened<QWidget>());
+    QCOMPARE(s_FileManager.m_Imported, QStringList());
+
+    // Nothing changes when it fails
+    s_FileManager.m_isWorking = false;
+    triggerMenu("Import mermaid...");
+    l_Config->findChild<QLineEdit*>()->setText(l_File);
+    findButton(*l_Config, "OK")->click();
+    QVERIFY(nullptr == opened<ImportConfiguration>());
+    QCOMPARE(s_FileManager.m_Imported, QStringList(l_File));
+    QCOMPARE(s_Window->getCurrentDiagram(), static_cast<I_DiagramContainer*>(s_First));
+
+    // Otherwise the imported diagram is displayed
+    s_FileManager.m_isWorking = true;
+    s_Window->fileSelectedForImport(l_File);
+    QCOMPARE(int(s_FileManager.m_Imported.count()), 2);
+    QCOMPARE(s_Window->getCurrentDiagram(), static_cast<I_DiagramContainer*>(s_Second));
+    QVERIFY(s_Window->windowTitle().contains("(Second)"));
 }

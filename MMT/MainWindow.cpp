@@ -18,6 +18,7 @@
 #include <ConfigurationContexts/LoadFileConfiguration.h>
 #include <ConfigurationContexts/CloseWithoutSavingConfiguration.h>
 #include <ConfigurationContexts/ExportConfiguration.h>
+#include <ConfigurationContexts/ImportConfiguration.h>
 #include <ConfigurationContexts/FindConfiguration.h>
 
 #include <Sharing/SharingManager.h>
@@ -34,6 +35,7 @@ static SaveFileConfiguration* s_SaveFileConfiguration = nullptr;
 static LoadFileConfiguration* s_LoadFileConfiguration = nullptr;
 static CloseWithoutSavingConfiguration* s_CloseConfiguration = nullptr;
 static ExportConfiguration* s_ExportConfiguration = nullptr;
+static ImportConfiguration* s_ImportConfiguration = nullptr;
 static FindConfiguration* s_FindConfiguration = nullptr;
 
 MainWindow::MainWindow(QWidget *parent)
@@ -213,6 +215,24 @@ void MainWindow::exportCanceled()
     ConfigWidget::close();
 }
 
+void MainWindow::fileSelectedForImport(QString p_File)
+{
+    Q_ASSERT(nullptr != m_FileManager);
+    // Closed first: there may be an error to display
+    ConfigWidget::close();
+
+    const int l_diagram = m_FileManager->importMermaid(p_File);
+    if( -1 != l_diagram )
+    {
+        this->switchToContext(l_diagram);
+        this->updateTitle();
+    }
+}
+void MainWindow::importCanceled()
+{
+    ConfigWidget::close();
+}
+
 void MainWindow::NextButtonPressed()
 {
     unsigned short l_DiagramToDisplay = m_CurrentDiagramID;
@@ -300,6 +320,17 @@ void MainWindow::exportMenuClicked()
     ConfigWidget::open(s_ExportConfiguration);
 }
 
+void MainWindow::importMenuClicked()
+{
+    // Open import configuration
+    if( nullptr == s_ImportConfiguration )
+    {
+        s_ImportConfiguration = new ImportConfiguration();
+        s_ImportConfiguration->registerConfigListener(this);
+    }
+    ConfigWidget::open(s_ImportConfiguration);
+}
+
 void MainWindow::closeEvent(QCloseEvent* p_event)
 {
     Q_ASSERT(nullptr != m_FileManager);
@@ -381,6 +412,7 @@ void MainWindow::initGUI(const QIcon& logo)
     l_ActionsListEdit.append(new QAction("Share"));
     l_ActionsListEdit.append(new QAction("Find"));
     l_ActionsListEdit.append(new QAction("Export..."));
+    l_ActionsListEdit.append(new QAction("Import mermaid..."));
     m_EditMenu->addActions(l_ActionsListEdit);
     m_MenuBar->addMenu(m_FileMenu);
     m_MenuBar->addMenu(m_EditMenu);
@@ -401,6 +433,7 @@ void MainWindow::initGUI(const QIcon& logo)
     connect(m_EditMenu->actions().at(4), &QAction::triggered, this, &MainWindow::shareMenuClicked);
     connect(m_EditMenu->actions().at(5), &QAction::triggered, this, &MainWindow::findMenuClicked);
     connect(m_EditMenu->actions().at(6), &QAction::triggered, this, &MainWindow::exportMenuClicked);
+    connect(m_EditMenu->actions().at(7), &QAction::triggered, this, &MainWindow::importMenuClicked);
 }
 void MainWindow::updateTitle()
 {

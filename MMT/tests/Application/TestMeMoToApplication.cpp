@@ -77,7 +77,8 @@ int main(int argc, char** argv)
         {
             l_isRunning = true;
             tellVisibleErrors();
-            QCoreApplication::quit();
+            // Quitting would ask to save the changes first
+            QCoreApplication::exit();
         });
         l_Timer.start(100);
         const int l_Ret = l_Application.exec();
@@ -456,4 +457,105 @@ void TestMeMoToApplication::client()
 {
     // Nobody listens to this port, but this is not fatal
     QCOMPARE(run(QStringList() << "--client" << "--interface" << "127.0.0.1" << "--port" << "1"), s_StillRunningWithoutFile);
+}
+
+static QString writeMermaid(const QByteArray& p_Content)
+{
+    QFile l_File(s_Dir->filePath("import.mmd"));
+    l_File.open(QIODevice::WriteOnly | QIODevice::Truncate);
+    l_File.write(p_Content);
+    return l_File.fileName();
+}
+
+void TestMeMoToApplication::importMermaid()
+{
+    // Position of the diagram it has been added to
+    QCOMPARE(s_Application->importMermaid(writeMermaid("classDiagram\nclass A")), 0);
+    QCOMPARE(s_Application->importMermaid(writeMermaid("stateDiagram-v2\nA --> B")), 1);
+    QVERIFY(s_Application->hasChangesUnsaved());
+
+    QJsonObject l_Data;
+    MeMoToApplication::getApplicationData(l_Data);
+    QCOMPARE(int(l_Data["ClassDiagram"].toObject()["Classes"].toArray().count()), 1);
+    QCOMPARE(int(l_Data["StateMachine"].toObject()["States"].toArray().count()), 4);
+
+    QCOMPARE(s_Application->importMermaid(writeMermaid("gantt\nA")), -1);
+    QCOMPARE(s_Application->importMermaid(s_Dir->filePath("missing.mmd")), -1);
+    QJsonObject l_Unchanged;
+    MeMoToApplication::getApplicationData(l_Unchanged);
+    QCOMPARE(l_Unchanged, l_Data);
+}
+
+void TestMeMoToApplication::importMermaidAndExport_data()
+{
+    QTest::addColumn<QByteArray>("mermaid");
+    QTest::addColumn<bool>("hasFile");
+    QTest::addColumn<QStringList>("exported");
+    QTest::newRow("alone") << QByteArray("stateDiagram-v2\n[*] --> Imported") << false
+                           << (QStringList() << "stateDiagram-v2" << "[*] --> Imported");
+    QTest::newRow("with a file") << QByteArray("stateDiagram-v2\n[*] --> Imported") << true
+                                 << (QStringList() << "\"Running\"" << "[*] --> Imported");
+    // The exported diagram is the imported one
+    QTest::newRow("other type") << QByteArray("classDiagram\nclass Imported") << true
+                                << (QStringList() << "classDiagram" << "class Imported");
+}
+void TestMeMoToApplication::importMermaidAndExport()
+{
+    QFETCH(QByteArray, mermaid);
+    QFETCH(bool, hasFile);
+    QFETCH(QStringList, exported);
+    const QString l_Output = s_Dir->filePath("imported.mmd");
+    const QString l_Svg = s_Dir->filePath("imported.svg");
+    QFile::remove(l_Svg);
+
+    QStringList l_Arguments;
+    l_Arguments << "--import-mermaid" << writeMermaid(mermaid) << "--output-mermaid" << l_Output << "--output-svg" << l_Svg;
+    if( hasFile )
+    {
+        l_Arguments << filePath();
+    }
+    QCOMPARE(run(l_Arguments), EXIT_SUCCESS);
+
+    QFile l_File(l_Output);
+    QVERIFY(l_File.open(QIODevice::ReadOnly));
+    const QString l_Content = QString::fromUtf8(l_File.readAll());
+    for( const QString& i_text: exported )
+    {
+        QVERIFY2(l_Content.contains(i_text), qPrintable(l_Content));
+    }
+    QVERIFY(QFile::exists(l_Svg));
+}
+
+void TestMeMoToApplication::importMermaidFailure_data()
+{
+    QTest::addColumn<QByteArray>("mermaid");
+    QTest::addColumn<QByteArray>("error");
+    QTest::newRow("not mermaid") << QByteArray("hello") << QByteArray("Not imported!");
+    QTest::newRow("missing") << QByteArray() << QByteArray("File not found!");
+}
+void TestMeMoToApplication::importMermaidFailure()
+{
+    QFETCH(QByteArray, mermaid);
+    QFETCH(QByteArray, error);
+    const QString l_Input = mermaid.isEmpty() ? s_Dir->filePath("missing.mmd") : writeMermaid(mermaid);
+    const QString l_Output = s_Dir->filePath("notImported.svg");
+
+    QByteArray l_Text;
+    QCOMPARE(run(QStringList() << "--import-mermaid" << l_Input << "--output-svg" << l_Output << filePath(), &l_Text), EXIT_FAILURE);
+    QVERIFY2(l_Text.contains(error), l_Text);
+    QVERIFY(!QFile::exists(l_Output));
+
+    // The window opens anyway, and tells it
+    QCOMPARE(run(QStringList() << "--import-mermaid" << l_Input << filePath(), &l_Text), s_StillRunning);
+    QVERIFY(l_Text.contains("Error is visible"));
+}
+
+void TestMeMoToApplication::importMermaidAndOpen()
+{
+    QByteArray l_Text;
+    QCOMPARE(run(QStringList() << "--import-mermaid" << writeMermaid("stateDiagram-v2\nA --> B"), &l_Text), s_StillRunningWithoutFile);
+    QVERIFY(!l_Text.contains("Error is visible"));
+    // What is not imported is told
+    QCOMPARE(run(QStringList() << "--import-mermaid" << writeMermaid("stateDiagram-v2\nA --> [*]"), &l_Text), s_StillRunningWithoutFile);
+    QVERIFY(l_Text.contains("Error is visible"));
 }

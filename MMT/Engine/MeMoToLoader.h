@@ -13,6 +13,7 @@ public:
 
     // On failure: display the error, return false and leave p_rObject untouched
     static bool loadFromFile(const QFile& p_File, QJsonObject& p_rObject);
+    static bool loadFromFile(const QFile& p_File, QByteArray& p_rContent);
     static bool loadFromArray(const QByteArray& p_Array, QJsonObject& p_rObject);
 
     // On failure: displays the error, returns false and leaves the existing file untouched

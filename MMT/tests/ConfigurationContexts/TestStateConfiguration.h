@@ -10,4 +10,5 @@ private slots:
     void focus();
     void okAndCancel();
     void noListener();
+    void colorWithoutName();
 };

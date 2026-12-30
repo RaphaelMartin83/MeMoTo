@@ -104,3 +104,18 @@ void TestSMDiagramScene::mermaid()
     QVERIFY(l_Mermaid.contains("state \"Idle\" as Idle\n"));
     diagram().clearAll();
 }
+
+void TestSMDiagramScene::fromMermaid()
+{
+    ChangeCounter l_Listener;
+    diagram().registerDiagramListener(&l_Listener);
+    QStringList l_Remarks;
+    QVERIFY(!diagram().importMermaid("classDiagram\nclass A", l_Remarks));
+    QVERIFY(diagram().getAllSelectables().isEmpty());
+
+    QVERIFY(diagram().importMermaid("stateDiagram-v2\nA", l_Remarks));
+    QCOMPARE(int(diagram().getAllSelectables().count()), 1);
+    QCOMPARE(l_Listener.m_count, 1U);
+    QVERIFY(diagram().toMermaid().contains("A"));
+    diagram().clearAll();
+}

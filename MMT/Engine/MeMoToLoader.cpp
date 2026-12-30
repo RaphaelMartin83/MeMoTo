@@ -31,7 +31,7 @@ static bool checkAndRemoveVersion(const QString& p_FileName, QJsonObject& p_rObj
     return true;
 }
 
-bool MeMoToLoader::loadFromFile(const QFile& p_File, QJsonObject& p_rObject)
+bool MeMoToLoader::loadFromFile(const QFile& p_File, QByteArray& p_rContent)
 {
     QFile l_File(p_File.fileName());
     if( !l_File.exists() )
@@ -51,9 +51,20 @@ bool MeMoToLoader::loadFromFile(const QFile& p_File, QJsonObject& p_rObject)
         return false;
     }
 
+    p_rContent = l_FileContent;
+    return true;
+}
+bool MeMoToLoader::loadFromFile(const QFile& p_File, QJsonObject& p_rObject)
+{
+    QByteArray l_FileContent;
+    if( !MeMoToLoader::loadFromFile(p_File, l_FileContent) )
+    {
+        return false;
+    }
+
     QJsonObject l_Object;
     if( !MeMoToLoader::loadFromArray(l_FileContent, l_Object) ||
-        !checkAndRemoveVersion(l_File.fileName(), l_Object) )
+        !checkAndRemoveVersion(p_File.fileName(), l_Object) )
     {
         return false;
     }

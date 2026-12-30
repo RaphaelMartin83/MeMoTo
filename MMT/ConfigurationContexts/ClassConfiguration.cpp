@@ -149,6 +149,11 @@ QColor ClassConfiguration::getColor() const
 }
 void ClassConfiguration::setColor(QString p_Color)
 {
+    // It may be a color without name
+    if( QColor(p_Color).isValid() && (-1 == m_ColorSelection->findText(p_Color)) )
+    {
+        m_ColorSelection->addItem(p_Color);
+    }
     m_ColorSelection->setCurrentText(p_Color);
 }
 

@@ -196,3 +196,22 @@ void TestMeMoToLoader::versionIsChecked()
         QCOMPARE(ErrorDisplayer_lastTitle, error);
     }
 }
+
+void TestMeMoToLoader::textFile()
+{
+    QTemporaryDir l_Dir;
+    const QByteArray l_Text("not a json\n");
+    QFile l_File(l_Dir.filePath("diagram.mmd"));
+    QVERIFY(l_File.open(QIODevice::WriteOnly));
+    l_File.write(l_Text);
+    l_File.close();
+
+    QByteArray l_Loaded;
+    QVERIFY(MeMoToLoader::loadFromFile(l_File, l_Loaded));
+    QCOMPARE(l_Loaded, l_Text);
+    QCOMPARE(ErrorDisplayer_count, 0U);
+
+    QVERIFY(!MeMoToLoader::loadFromFile(QFile(l_Dir.filePath("missing.mmd")), l_Loaded));
+    QCOMPARE(l_Loaded, l_Text);
+    QCOMPARE(ErrorDisplayer_count, 1U);
+}

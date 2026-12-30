@@ -112,3 +112,22 @@ void TestDiagramModel::createItem()
     QVERIFY(nullptr == DiagramModel::createItem("Unknowns"));
     QVERIFY(nullptr == DiagramModel::createItem(""));
 }
+
+void TestDiagramModel::translate()
+{
+    const std::shared_ptr<StateModel> l_Outside = createState("Outside");
+    const std::shared_ptr<StateModel> l_Inside = createState("Inside");
+    l_Outside->m_Position = QPoint(100, 200);
+    l_Inside->m_Position = QPoint(110, 210);
+    l_Outside->m_Contained.add(ItemTypes::STATE, l_Inside);
+    const std::shared_ptr<TransitionModel> l_Transition = std::make_shared<TransitionModel>();
+    l_Transition->m_ForcedPath << QPoint(1, 2) << QPoint(3, 4);
+    DiagramModel l_Diagram;
+    l_Diagram.add(ItemTypes::STATE, l_Outside);
+    l_Diagram.add(ItemTypes::TRANSITION, l_Transition);
+
+    l_Diagram.translate(QPoint(1000, -100));
+    QCOMPARE(l_Outside->m_Position, QPoint(1100, 100));
+    QCOMPARE(l_Inside->m_Position, QPoint(1110, 110));
+    QCOMPARE(l_Transition->m_ForcedPath, QList<QPoint>() << QPoint(1001, -98) << QPoint(1003, -96));
+}

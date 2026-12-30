@@ -251,3 +251,32 @@ void TestI_SquarishGraphicsItem::json()
         QCOMPARE(i_square->getColor(), QColor(Qt::red));
     }
 }
+
+void TestI_SquarishGraphicsItem::savedColor_data()
+{
+    QTest::addColumn<QString>("color");
+    QTest::addColumn<QColor>("displayed");
+    QTest::newRow("name") << "red" << QColor(Qt::red);
+    QTest::newRow("RGB without name") << "#ff9966" << QColor(255, 153, 102);
+    QTest::newRow("short RGB") << "#f96" << QColor(255, 153, 102);
+    // Default color
+    QTest::newRow("empty") << "" << QColor("blanchedalmond");
+    QTest::newRow("invalid") << "not a color" << QColor("blanchedalmond");
+}
+void TestI_SquarishGraphicsItem::savedColor()
+{
+    QFETCH(QString, color);
+    QFETCH(QColor, displayed);
+    QJsonObject l_Json = Square().toJson();
+    l_Json["Color"] = color;
+
+    Square l_Created(l_Json);
+    Square l_Loaded;
+    l_Loaded.fromJson(l_Json);
+    for( const Square* i_square: {&l_Created, &l_Loaded} )
+    {
+        QCOMPARE(i_square->getColor(), displayed);
+        // Still the same once saved
+        QCOMPARE(QColor(i_square->toJson()["Color"].toString()), displayed);
+    }
+}

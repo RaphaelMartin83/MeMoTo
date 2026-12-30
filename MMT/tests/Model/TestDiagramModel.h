@@ -11,4 +11,5 @@ private slots:
     void nestedJson();
     void unknownTypes();
     void createItem();
+    void translate();
 };

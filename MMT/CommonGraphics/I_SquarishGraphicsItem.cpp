@@ -17,6 +17,12 @@ static const unsigned short SQUARE_TEXT_LABELS_HEIGHT = 15U;
 static const QColor DEFAULT_SQUARE_COLOR("blanchedalmond");
 static const unsigned short SQUARE_CLEARANCE = static_cast<unsigned short>(GridReferential::getGridDistance(100U));
 
+static QColor readColor(const QString& p_Color)
+{
+    const QColor l_Ret(p_Color);
+    return l_Ret.isValid() ? l_Ret : DEFAULT_SQUARE_COLOR;
+}
+
 I_SquarishGraphicsItem::I_SquarishGraphicsItem(const QPoint& p_Pos, const QString& p_Name,
                                               unsigned short p_Width,
                                               unsigned short p_Height,
@@ -133,7 +139,7 @@ I_SquarishGraphicsItem::I_SquarishGraphicsItem(const QJsonObject& p_Json, BoxMod
     m_BotDoubleArrow->setVisible(false);
     this->addToGroup(m_BotDoubleArrow);
 
-    this->setColor(("" != m_Model->m_Color) ? QColor(m_Model->m_Color) : DEFAULT_SQUARE_COLOR);
+    this->setColor(readColor(m_Model->m_Color));
 
     I_SquarishGraphicsItem::refreshDisplay();
 }
@@ -229,8 +235,9 @@ QColor I_SquarishGraphicsItem::getColor() const
 }
 QString I_SquarishGraphicsItem::getColorName() const
 {
-    HumanReadableColor l_Color(this->getColor());
-    return l_Color.getHumanReadableColor();
+    const QString l_Name = HumanReadableColor(this->getColor()).getHumanReadableColor();
+    // Otherwise it would be lost once saved
+    return l_Name.isEmpty() ? this->getColor().name() : l_Name;
 }
 
 void I_SquarishGraphicsItem::setupHandles()
@@ -694,7 +701,7 @@ void I_SquarishGraphicsItem::fromJson(const QJsonObject& p_Json)
     I_ContainerGraphicsItem::fromJson(p_Json);
 
     m_NameGraphicsItem->setPlainText(m_Model->m_Name);
-    this->setColor(QColor(m_Model->m_Color));
+    this->setColor(readColor(m_Model->m_Color));
 }
 
 void I_SquarishGraphicsItem::setPlan(unsigned short p_Plan)

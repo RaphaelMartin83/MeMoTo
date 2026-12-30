@@ -5,3 +5,5 @@ target_sources(TestGeneralizationConfiguration PRIVATE ${CMAKE_SOURCE_DIR}/Confi
 target_sources(TestOwnershipConfiguration PRIVATE ${CMAKE_SOURCE_DIR}/ConfigurationContexts/RouteConfiguration.cpp)
 target_sources(TestSaveFileConfiguration PRIVATE ${CMAKE_SOURCE_DIR}/ConfigurationContexts/I_FileDestinationConfiguration.cpp)
 target_sources(TestExportConfiguration PRIVATE ${CMAKE_SOURCE_DIR}/ConfigurationContexts/I_FileDestinationConfiguration.cpp)
+target_sources(TestLoadFileConfiguration PRIVATE ${CMAKE_SOURCE_DIR}/ConfigurationContexts/I_FileSourceConfiguration.cpp)
+target_sources(TestImportConfiguration PRIVATE ${CMAKE_SOURCE_DIR}/ConfigurationContexts/I_FileSourceConfiguration.cpp)

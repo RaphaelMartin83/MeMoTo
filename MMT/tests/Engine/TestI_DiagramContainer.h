@@ -38,4 +38,8 @@ private slots:
     void exportToMermaid_data();
     void exportToMermaid();
     void clear();
+    void importMermaid();
+    void importMermaidWithoutEffect_data();
+    void importMermaidWithoutEffect();
+    void importMermaidBelow();
 };

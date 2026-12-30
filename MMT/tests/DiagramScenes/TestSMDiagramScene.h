@@ -10,4 +10,5 @@ private slots:
     void startPosition();
     void roundTrip();
     void mermaid();
+    void fromMermaid();
 };

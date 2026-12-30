@@ -42,4 +42,5 @@ private slots:
     void dropAnythingElse_data();
     void dropAnythingElse();
     void dragLeave();
+    void importMermaid();
 };

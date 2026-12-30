@@ -31,6 +31,9 @@ public:
     virtual QPoint getStartPosition() const = 0;
     // The diagram in the mermaid language, empty if mermaid does not have this type of diagram
     virtual QString toMermaid() const;
+    // Reads a diagram of this type, placed from (0, 0). Returns false if the text is not one.
+    // p_rRemarks tells what has been lost.
+    virtual bool fromMermaid(const QString& p_Mermaid, DiagramModel& p_rModel, QStringList& p_rRemarks) const;
     QPoint getCurrentCursorPosition() const;
 
     void registerDiagramListener(I_DiagramListener* listener);
@@ -52,6 +55,8 @@ public:
     int printPressed(QString p_OutputFile);
     // Returns false if the diagram can't be exported, the user is then told why
     bool exportToMermaid(const QString& p_OutputFile) const;
+    // Adds the diagram to the current one, below it. Returns false if the text is not a diagram of this type.
+    bool importMermaid(const QString& p_Mermaid, QStringList& p_rRemarks);
     void copyPressed();
     void pastePressed();
     void selectToolByID(unsigned short p_ID);

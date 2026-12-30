@@ -33,4 +33,10 @@ private slots:
     void serverWithoutInterface();
     void badPeriod();
     void client();
+    void importMermaid();
+    void importMermaidAndExport_data();
+    void importMermaidAndExport();
+    void importMermaidFailure_data();
+    void importMermaidFailure();
+    void importMermaidAndOpen();
 };

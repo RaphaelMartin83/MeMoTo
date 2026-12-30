@@ -10,6 +10,9 @@
 #include <Engine/MeMoToLoader.h>
 #include <Engine/MeMoToThemeDefinition.h>
 
+// Distance between an imported diagram and the previous content, or the sides
+static const int IMPORT_MARGIN = 200;
+
 I_DiagramContainer::I_DiagramContainer():
       m_Connectors()
     , m_View(nullptr)
@@ -227,6 +230,48 @@ bool I_DiagramContainer::exportToMermaid(const QString& p_OutputFile) const
     }
 
     return MeMoToLoader::saveToFile(QFile(p_OutputFile), l_Mermaid.toUtf8());
+}
+bool I_DiagramContainer::fromMermaid(const QString& p_Mermaid, DiagramModel& p_rModel, QStringList& p_rRemarks) const
+{
+    return false;
+}
+bool I_DiagramContainer::importMermaid(const QString& p_Mermaid, QStringList& p_rRemarks)
+{
+    DiagramModel l_Model;
+    if( !this->fromMermaid(p_Mermaid, l_Model, p_rRemarks) )
+    {
+        return false;
+    }
+    if( l_Model.isEmpty() )
+    {
+        return true;
+    }
+
+    // An item created on another one would be put into it
+    const QList<I_Selectable*> l_Previous = this->getAllSelectables();
+    QPoint l_Position = this->getStartPosition();
+    if( !l_Previous.isEmpty() )
+    {
+        l_Position = this->itemsBoundingRect().bottomLeft().toPoint();
+    }
+    l_Position.setX(qMax(l_Position.x(), IMPORT_MARGIN));
+    l_Position.setY(qMax(l_Position.y() + (l_Previous.isEmpty() ? 0 : IMPORT_MARGIN), IMPORT_MARGIN));
+    l_Model.translate(GridReferential::getPointOnGrid(l_Position));
+    this->addContent(l_Model);
+
+    QRect l_Imported;
+    for( const I_Selectable* i_item: this->getAllSelectables() )
+    {
+        if( !l_Previous.contains(i_item) )
+        {
+            l_Imported = l_Imported.united(i_item->getCollisionRectangle());
+        }
+    }
+    this->setCurrentPosition(l_Imported.center());
+    m_isFirstDisplay = false;
+
+    this->changed(nullptr);
+    return true;
 }
 void I_DiagramContainer::copyPressed()
 {

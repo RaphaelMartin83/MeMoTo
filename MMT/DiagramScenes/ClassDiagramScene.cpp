@@ -1,4 +1,5 @@
 #include <Mermaid/ClassMermaidExporter.h>
+#include <Mermaid/ClassMermaidImporter.h>
 
 #include "ClassDiagramScene.h"
 
@@ -59,4 +60,8 @@ unsigned int ClassDiagramScene::getDiagramMaxHeight() const
 QString ClassDiagramScene::toMermaid() const
 {
     return ClassMermaidExporter().toMermaid(this->getContentModel());
+}
+bool ClassDiagramScene::fromMermaid(const QString& p_Mermaid, DiagramModel& p_rModel, QStringList& p_rRemarks) const
+{
+    return ClassMermaidImporter().fromMermaid(p_Mermaid, p_rModel, p_rRemarks);
 }

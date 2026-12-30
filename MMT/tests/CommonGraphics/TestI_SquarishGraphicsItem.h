@@ -20,4 +20,6 @@ private slots:
     void isItYou();
     void color();
     void json();
+    void savedColor_data();
+    void savedColor();
 };

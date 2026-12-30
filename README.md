@@ -36,6 +36,7 @@ Let's assume you are developing a critical/complex system and need code to be ge
 - open new diagram with ctrl+n
 - find into diagram with ctrl+f
 - export to svg or mermaid with ctrl+p
+- import a mermaid file with the menu Edit > Import mermaid...
 
 ### MeMoTo can also be run with commands
 
@@ -43,6 +44,7 @@ Let's assume you are developing a critical/complex system and need code to be ge
 - --version
 - --output-svg (headless print svg from diagram and close)
 - --output-mermaid (headless export to a [mermaid](https://mermaid.js.org) file from diagram and close)
+- --import-mermaid (adds the diagram of a mermaid file and opens on it, can be used with the outputs, for instance to make a svg from mermaid)
 - --default-diagram (since a class can have multiple diagram types, opens MeMoTo on the desired diagram)
 - --focus-on (searchs for the first occurence of the given value and opens MeMoTo to quickly find something)
 
@@ -58,6 +60,17 @@ Class diagrams and state machines can be exported to mermaid. Mermaid computes i
 - Classes hiding their content are exported without it
 - Classes contained by another class are linked to it by a line named "contains"
 
+### Import from mermaid
+
+Class diagrams and state diagrams can be imported from mermaid. What is imported is added below the current diagram, and can be undone. Mermaid files have no positions, so MeMoTo computes a layout. Then, everything can be moved. Some paths are forced to go round the other items: use "auto route" in their configuration if they do not fit anymore.
+
+MeMoTo does not have everything either. The lines which are changed or ignored are listed once the file is imported:
+
+- Associations, dependencies and links without tip become aggregations, except the ones named "contains", which put a class into another one
+- Final states become states named "Final", forks and joins become states with a stereotype
+- Cardinalities, texts of inheritances, stereotypes of classes, namespaces, notes and directions are ignored
+- Only the background color is kept from the styles
+
 # How to add a diagram type
 
 - See doc/MeMoTo.memoto
@@ -71,7 +84,7 @@ Class diagrams and state machines can be exported to mermaid. Mermaid computes i
 - Add the types of your items to ItemTypes and to DiagramModel::createItem, otherwise they are not loaded. DiagramModel is a whole diagram, without graphics
 - Engine is the base of the other folders and must not include them, except Model: it uses interfaces instead (checked by TestEngineDependencies)
 - You can create your tools and items implementing I_Tool and the item type you want
-- If mermaid has your type of diagram, inherit from I_MermaidExporter and implement toMermaid(), check StateMermaidExporter for an example. Mermaid only includes Model (checked by TestMermaidDependencies)
+- If mermaid has your type of diagram, inherit from I_MermaidExporter and implement toMermaid(), check StateMermaidExporter for an example. To import it, inherit from I_MermaidImporter and implement fromMermaid(), check StateMermaidImporter: DiagramLayout places the items. Mermaid only includes Model (checked by TestMermaidDependencies)
 - Plug your diagram into MeMoToApplication::createDiagrams() method, you're good to go!
 
 # How to build

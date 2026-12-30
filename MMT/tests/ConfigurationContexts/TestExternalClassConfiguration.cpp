@@ -106,3 +106,10 @@ void TestExternalClassConfiguration::noListener()
     l_Config.OKPressed();
     l_Config.CancelPressed();
 }
+
+void TestExternalClassConfiguration::colorWithoutName()
+{
+    ExternalClassConfiguration l_Config;
+    l_Config.setColor("#ff9966");
+    QCOMPARE(l_Config.getColor(), QColor(255, 153, 102));
+}
