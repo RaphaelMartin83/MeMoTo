@@ -1,31 +1,31 @@
-#include <TestImplementationConfiguration.h>
+#include <TestRouteConfiguration.h>
 
-#include <ConfigurationContexts/ImplementationConfiguration.h>
+#include <ConfigurationContexts/RouteConfiguration.h>
 
 #include <tests/stubs/Engine/I_ConfigurationContentStub.h>
 #include <tests/stubs/WidgetFinder.h>
 
-QTEST_MAIN(TestImplementationConfiguration)
+QTEST_MAIN(TestRouteConfiguration)
 
-void TestImplementationConfiguration::autoRoute()
+void TestRouteConfiguration::autoRoute()
 {
-    ImplementationConfiguration l_Config;
+    RouteConfiguration l_Config;
     l_Config.setAutoRoute(true);
     QVERIFY(l_Config.getAutoRoute());
     l_Config.setAutoRoute(false);
     QVERIFY(!l_Config.getAutoRoute());
 }
 
-void TestImplementationConfiguration::focus()
+void TestRouteConfiguration::focus()
 {
-    ImplementationConfiguration l_Config;
+    RouteConfiguration l_Config;
     l_Config.setFocusOnFirstZone();
     QCOMPARE(l_Config.focusWidget(), l_Config.findChild<QCheckBox*>());
 }
 
-void TestImplementationConfiguration::okAndCancel()
+void TestRouteConfiguration::okAndCancel()
 {
-    ImplementationConfiguration l_Config;
+    RouteConfiguration l_Config;
     ConfigurableSpy l_Spy;
     I_ConfigurationContent_listener = &l_Spy;
 
@@ -40,10 +40,10 @@ void TestImplementationConfiguration::okAndCancel()
     I_ConfigurationContent_listener = nullptr;
 }
 
-void TestImplementationConfiguration::noListener()
+void TestRouteConfiguration::noListener()
 {
     // The configured item may have been deleted meanwhile
-    ImplementationConfiguration l_Config;
+    RouteConfiguration l_Config;
     I_ConfigurationContent_listener = nullptr;
 
     l_Config.OKPressed();

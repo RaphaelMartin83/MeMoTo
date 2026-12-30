@@ -34,6 +34,19 @@ void TestGeneralizationConfiguration::focus()
     QCOMPARE(l_Config.focusWidget(), l_Config.findChild<QCheckBox*>());
 }
 
+void TestGeneralizationConfiguration::tabOrder()
+{
+    GeneralizationConfiguration l_Config;
+
+    // The curved box is displayed between the auto route and the buttons
+    const QList<QCheckBox*> l_Boxes = l_Config.findChildren<QCheckBox*>();
+    QCOMPARE(l_Boxes.count(), 2);
+    QCOMPARE(nextWithTab(&l_Config), l_Boxes[0]);
+    QCOMPARE(nextWithTab(l_Boxes[0]), l_Boxes[1]);
+    QCOMPARE(nextWithTab(l_Boxes[1]), findButton(l_Config, "Cancel"));
+    QCOMPARE(nextWithTab(findButton(l_Config, "Cancel")), findButton(l_Config, "OK"));
+}
+
 void TestGeneralizationConfiguration::okAndCancel()
 {
     GeneralizationConfiguration l_Config;

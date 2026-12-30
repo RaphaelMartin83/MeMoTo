@@ -19,6 +19,17 @@ static inline QPushButton* findButton(const QWidget& p_Parent, const QString& p_
     return nullptr;
 }
 
+// Returns the widget which takes the focus when pressing tab
+static inline QWidget* nextWithTab(const QWidget* p_Widget)
+{
+    QWidget* l_Next = p_Widget->nextInFocusChain();
+    while( (l_Next != p_Widget) && (0 == (l_Next->focusPolicy() & Qt::TabFocus)) )
+    {
+        l_Next = l_Next->nextInFocusChain();
+    }
+    return l_Next;
+}
+
 // Returns the editor placed right under the given label
 template <typename WIDGET> WIDGET* findUnderLabel(const QWidget& p_Parent, const QString& p_Label)
 {

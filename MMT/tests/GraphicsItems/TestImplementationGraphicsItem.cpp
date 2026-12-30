@@ -1,6 +1,6 @@
 #include <TestImplementationGraphicsItem.h>
 
-#include <ConfigurationContexts/ImplementationConfiguration.h>
+#include <ConfigurationContexts/RouteConfiguration.h>
 #include <GraphicsItems/ImplementationGraphicsItem.h>
 
 #include <tests/stubs/Engine/ConnectedItems.h>
@@ -38,12 +38,12 @@ void TestImplementationGraphicsItem::init()
 
 void TestImplementationGraphicsItem::selection()
 {
-    checkConnectorSelection<ImplementationGraphicsItem, ImplementationConfiguration>();
+    checkConnectorSelection<ImplementationGraphicsItem, RouteConfiguration>();
 }
 
 void TestImplementationGraphicsItem::autoRoute()
 {
-    checkConnectorAutoRoute<ImplementationGraphicsItem, ImplementationConfiguration>();
+    checkConnectorAutoRoute<ImplementationGraphicsItem, RouteConfiguration>();
 }
 
 void TestImplementationGraphicsItem::reroute()

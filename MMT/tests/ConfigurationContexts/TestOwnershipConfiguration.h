@@ -1,7 +1,7 @@
 #include <QObject>
 #include <QTest>
 
-class TestAggregationConfiguration: public QObject
+class TestOwnershipConfiguration: public QObject
 {
     Q_OBJECT
 private slots:
@@ -9,6 +9,7 @@ private slots:
     void attributes();
     void emptyItemIsAlwaysAvailable();
     void focus();
+    void tabOrder();
     void okAndCancel();
     void noListener();
 };

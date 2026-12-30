@@ -3,16 +3,14 @@
 
 #include <QGraphicsItemGroup>
 
-#include <Engine/I_Configurable.h>
 #include <Engine/I_Serializable.h>
 #include <Engine/I_ConnectableContainer.h>
 
-#include <CommonGraphics/GraphicConnector.h>
+#include <GraphicsItems/I_ArrowGraphicsItem.h>
 #include <GraphicsItems/TransitionGraphicsLabel.h>
 
 class TransitionGraphicsItem:
-        public GraphicConnector,
-        public I_Configurable
+        public I_ArrowGraphicsItem
 {
 public:
     TransitionGraphicsItem(
@@ -44,13 +42,7 @@ public:
     void setStereotype(const QString& p_Stereotype);
     const QString& getStereotype() const;
 
-    void reroute();
-
     // I_Selectable overloads
-    void select();
-    void select(QPoint p_Pos);
-    void unselect();
-    QString getSelectableType() const;
     QStringList getSearchFields() const;
     QString getDataFromField(const QString& p_FieldName) const;
 
@@ -66,11 +58,8 @@ public:
     static const char* SERIALIZABLE_NAME;
 
 private:
-    void setupArrow();
     void setupLabel();
     void refreshDisplay();
-
-    void clear();
 
     QString m_Guard;
     QString m_Event;
@@ -80,8 +69,6 @@ private:
     TransitionGraphicsLabel* m_Text;
     QPoint m_LabelPosition;
     unsigned short m_LabelWidth;
-
-    QList<QGraphicsLineItem*> m_Arrow;
 };
 
 #endif // TRANSITIONGRAPHICSITEM_H

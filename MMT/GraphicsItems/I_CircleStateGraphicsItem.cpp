@@ -1,0 +1,330 @@
+#include <QBrush>
+
+#include <Engine/GridReferential.h>
+
+#include <GraphicsItems/I_CircleStateGraphicsItem.h>
+
+static const unsigned int DEFAULT_CIRCLE_DIAMETER = static_cast<unsigned int>(GridReferential::getGridDistance(80));
+
+I_CircleStateGraphicsItem::I_CircleStateGraphicsItem(const QPoint& p_Pos, Qt::GlobalColor p_Color):
+    I_Connectable(p_Pos)
+  , m_isFullySelected(false)
+  , m_SelectedHandlesDirection(eConnectionDirection_None)
+  , m_Handles()
+{
+    this->setDiameter(DEFAULT_CIRCLE_DIAMETER);
+    m_Circle = new QGraphicsEllipseItem();
+    m_Circle->setBrush(p_Color);
+    this->addToGroup(m_Circle);
+
+    I_CircleStateGraphicsItem::refreshDisplay();
+}
+
+I_CircleStateGraphicsItem::I_CircleStateGraphicsItem(const QJsonObject& p_JsonObject, Qt::GlobalColor p_Color):
+    I_Connectable(p_JsonObject)
+  , m_isFullySelected(false)
+  , m_SelectedHandlesDirection(eConnectionDirection_None)
+  , m_Handles()
+{
+    this->setDiameter(p_JsonObject.find("Diameter")->toInt());
+    m_Circle = new QGraphicsEllipseItem();
+    m_Circle->setBrush(p_Color);
+    this->addToGroup(m_Circle);
+
+    I_CircleStateGraphicsItem::refreshDisplay();
+}
+
+I_CircleStateGraphicsItem::~I_CircleStateGraphicsItem()
+{
+    this->removeFromGroup(m_Circle);
+    delete m_Circle;
+
+    deleteHandles();
+}
+
+void I_CircleStateGraphicsItem::setDiameter(unsigned short p_Diameter)
+{
+    m_Diameter = GridReferential::getGridDistance(p_Diameter);
+}
+
+void I_CircleStateGraphicsItem::selectAllHandles()
+{
+    for( unsigned short i_handles = 0U; i_handles < m_Handles.count(); i_handles++ )
+    {
+        m_Handles[i_handles]->select(m_Handles[i_handles]->getHandleCoordinates());
+    }
+
+    m_isFullySelected = true;
+}
+
+void I_CircleStateGraphicsItem::refreshDisplay()
+{
+    QRect l_CircleRect = QRect(this->getPos().x() - m_Diameter/2,
+                      this->getPos().y() - m_Diameter/2,
+                      m_Diameter, m_Diameter);
+    m_Circle->setRect(l_CircleRect);
+
+    this->deleteHandles();
+    this->setupHandles();
+    this->setZValue(getDepthFromPlan(this->getPlan()));
+
+    if( true == m_isFullySelected )
+    {
+        this->selectAllHandles();
+    }
+    else
+    {
+        this->selectHandlesOnSide(m_SelectedHandlesDirection);
+    }
+}
+
+void I_CircleStateGraphicsItem::selectHandlesOnSide(eConnectDirection p_Side)
+{
+    for( unsigned short i_handles = 0U; i_handles < m_Handles.count(); i_handles++ )
+    {
+        if( p_Side == m_Handles[i_handles]->getHandlePosition() )
+        {
+            m_Handles[i_handles]->select(m_Handles[i_handles]->getHandleCoordinates());
+        }
+    }
+}
+
+void I_CircleStateGraphicsItem::setupHandles()
+{
+    QPoint l_HandleCoordinates;
+
+    // Top handle
+    l_HandleCoordinates.setX(this->getPos().x());
+    l_HandleCoordinates.setY(this->getPos().y() - m_Diameter/2);
+    m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Top));
+    this->addToGroup(m_Handles.last());
+
+    // Left handle
+    l_HandleCoordinates.setX(this->getPos().x() - m_Diameter/2);
+    l_HandleCoordinates.setY(this->getPos().y());
+    m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Left));
+    this->addToGroup(m_Handles.last());
+
+    // Bottom handle
+    l_HandleCoordinates.setX(this->getPos().x());
+    l_HandleCoordinates.setY(this->getPos().y() + m_Diameter/2);
+    m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Bottom));
+    this->addToGroup(m_Handles.last());
+
+    // Right handle
+    l_HandleCoordinates.setX(this->getPos().x() + m_Diameter/2);
+    l_HandleCoordinates.setY(this->getPos().y());
+    m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Right));
+    this->addToGroup(m_Handles.last());
+}
+
+void I_CircleStateGraphicsItem::deleteHandles()
+{
+    for(unsigned int i_handles = 0U; i_handles < m_Handles.count(); i_handles++ )
+    {
+        this->removeFromGroup(m_Handles[i_handles]);
+        delete m_Handles[i_handles];
+    }
+    m_Handles.clear();
+}
+
+void I_CircleStateGraphicsItem::select()
+{
+    for( unsigned short i_handles = 0U; i_handles < m_Handles.count(); i_handles++ )
+    {
+        m_Handles[i_handles]->select();
+    }
+
+    m_isFullySelected = true;
+    m_SelectedHandlesDirection = eConnectionDirection_None;
+}
+void I_CircleStateGraphicsItem::select(QPoint p_Pos)
+{
+    bool l_found = false;
+    m_isFullySelected = false;
+
+    for( unsigned short i_handles = 0U; i_handles < m_Handles.count(); i_handles++ )
+    {
+        if( true == m_Handles[i_handles]->isItYou(p_Pos) )
+        {
+            m_Handles[i_handles]->select(p_Pos);
+            l_found = true;
+            m_SelectedHandlesDirection = m_Handles[i_handles]->getHandlePosition();
+        }
+        else
+        {
+            m_Handles[i_handles]->unselect();
+        }
+    }
+
+    if( false == l_found && this->m_Circle->contains(p_Pos) )
+    {
+        for( unsigned short i_handles = 0U; i_handles < m_Handles.count(); i_handles++ )
+        {
+            m_Handles[i_handles]->select(p_Pos);
+        }
+
+        m_isFullySelected = true;
+        m_SelectedHandlesDirection = eConnectionDirection_None;
+    }
+}
+
+void I_CircleStateGraphicsItem::unselect()
+{
+    for( unsigned short i_handles = 0U; i_handles < m_Handles.count(); i_handles++ )
+    {
+        m_Handles[i_handles]->unselect();
+    }
+
+    m_isFullySelected = false;
+    m_SelectedHandlesDirection = eConnectionDirection_None;
+}
+
+void I_CircleStateGraphicsItem::move(QPoint p_Pos)
+{
+    if( true == m_isFullySelected )
+    {
+        this->translateTo(p_Pos);
+    }
+    else
+    {
+        this->resizeTo(p_Pos);
+    }
+}
+
+void I_CircleStateGraphicsItem::translateTo(QPoint p_Pos)
+{
+    this->setPos(p_Pos);
+
+    this->refreshDisplay();
+}
+
+void I_CircleStateGraphicsItem::resizeTo(QPoint p_Pos)
+{
+    // Depending on the direction of the selected handle, resize in different directions
+    switch(m_SelectedHandlesDirection)
+    {
+    case eConnectionDirection_Left:
+    {
+        // Modifies size and position
+        this->setDiameter(qMax(static_cast<int>(DEFAULT_CIRCLE_DIAMETER), 2*(this->getPos().x() - p_Pos.x())));
+        break;
+    }
+    case eConnectionDirection_Right:
+    {
+        this->setDiameter(qMax(static_cast<int>(DEFAULT_CIRCLE_DIAMETER), 2*(p_Pos.x() - this->getPos().x())));
+        break;
+    }
+    case eConnectionDirection_Top:
+    {
+        this->setDiameter(qMax(static_cast<int>(DEFAULT_CIRCLE_DIAMETER), 2*(this->getPos().y() - p_Pos.y())));
+        break;
+    }
+    case eConnectionDirection_Bottom:
+    {
+        this->setDiameter(qMax(static_cast<int>(DEFAULT_CIRCLE_DIAMETER), 2*(p_Pos.y() - this->getPos().y())));
+        break;
+    }
+    case eConnectionDirection_TopLeft:
+    {
+        break;
+    }
+    case eConnectionDirection_TopRight:
+    {
+        break;
+    }
+    case eConnectionDirection_BotLeft:
+    {
+        break;
+    }
+    case eConnectionDirection_BotRight:
+    {
+        break;
+    }
+    default:
+    {
+        break;
+    }
+    }
+    this->refreshDisplay();
+}
+
+QList<I_ConnectionHandle*> I_CircleStateGraphicsItem::getConnectableHandles() const
+{
+    return QList<I_ConnectionHandle*>(m_Handles.begin(), m_Handles.end());
+}
+QRect I_CircleStateGraphicsItem::getCollisionRectangle() const
+{
+    return QRect(this->getPos().x() - m_Diameter/2, this->getPos().y() - m_Diameter/2, m_Diameter, m_Diameter);
+}
+QString I_CircleStateGraphicsItem::getConnectableName() const
+{
+    return this->getConnectableType() + this->getID().toString();
+}
+
+QJsonObject I_CircleStateGraphicsItem::toJson() const
+{
+    QJsonObject l_MyJson = I_Connectable::toJson();
+
+    l_MyJson.insert("Diameter", m_Diameter);
+
+    return l_MyJson;
+}
+
+void I_CircleStateGraphicsItem::fromJson(const QJsonObject& p_Json)
+{
+    I_Connectable::fromJson(p_Json);
+
+    this->setDiameter(p_Json.find("Diameter")->toInt());
+
+    this->refreshDisplay();
+}
+
+bool I_CircleStateGraphicsItem::isItYou(QPoint p_Pos) const
+{
+    bool l_isItMe = false;
+
+    // First, check each handle perimeter
+    for(unsigned short i_handles=0U;
+        (i_handles < m_Handles.count()) && (false == l_isItMe);
+        i_handles++ )
+    {
+        l_isItMe = m_Handles[i_handles]->isItYou(p_Pos);
+    }
+
+    l_isItMe = m_Circle->contains(p_Pos);
+
+    return l_isItMe;
+}
+
+bool I_CircleStateGraphicsItem::isSelected() const
+{
+    return (isFullySelected() || (eConnectionDirection_None != m_SelectedHandlesDirection));
+}
+bool I_CircleStateGraphicsItem::isFullySelected() const
+{
+    return m_isFullySelected;
+}
+QPoint I_CircleStateGraphicsItem::getFocusPosition() const
+{
+    return this->getPos();
+}
+QString I_CircleStateGraphicsItem::getSelectableType() const
+{
+    return this->getSerializableName();
+}
+QStringList I_CircleStateGraphicsItem::getSearchFields() const
+{
+    return QStringList("ID");
+}
+QString I_CircleStateGraphicsItem::getDataFromField(const QString& p_FieldName) const
+{
+    QString l_Ret;
+
+    if( "ID" == p_FieldName )
+    {
+        return this->getID().toString();
+    }
+
+    return l_Ret;
+}

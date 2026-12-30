@@ -1,4 +1,4 @@
-#include <QPen>
+#include <QtMath>
 
 #include <Engine/StackingDefinitions.h>
 #include <Engine/I_DiagramContainer.h>
@@ -8,17 +8,9 @@
 
 #include <ConfigurationContexts/TransitionConfiguration.h>
 
-static const unsigned short TRANSITION_THICKNESS = 4U;
-static const Qt::GlobalColor TRANSITION_COLOR = Qt::black;
-
-static const unsigned short ARROW_WIDTH = 10U;
-static const unsigned short ARROW_DEPTH = 10U;
-
 static const float TRANSITION_LABEL_STRING_SIZE_FACTOR = 2.0F;
 
 const char* TransitionGraphicsItem::SERIALIZABLE_NAME = "Transitions";
-
-static int transitionStartReduction = 2;
 
 TransitionGraphicsItem::TransitionGraphicsItem(
             const I_Connectable* p_ConnectFrom,
@@ -26,12 +18,11 @@ TransitionGraphicsItem::TransitionGraphicsItem(
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container):
-    GraphicConnector(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container)
+    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container)
   , m_Guard()
   , m_Event()
   , m_Action()
   , m_Stereotype()
-  , m_Arrow()
   , m_LabelPosition()
   , m_LabelWidth()
   , m_Text(nullptr)
@@ -41,7 +32,6 @@ TransitionGraphicsItem::TransitionGraphicsItem(
         this->setCurved(true);
     }
 
-    this->setStartReduction(transitionStartReduction);
     TransitionGraphicsItem::refreshDisplay();
 }
 TransitionGraphicsItem::TransitionGraphicsItem(
@@ -51,12 +41,11 @@ TransitionGraphicsItem::TransitionGraphicsItem(
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath):
-    GraphicConnector(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath)
+    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath)
   , m_Guard()
   , m_Event()
   , m_Action()
   , m_Stereotype()
-  , m_Arrow()
   , m_LabelPosition()
   , m_LabelWidth()
   , m_Text(nullptr)
@@ -66,13 +55,11 @@ TransitionGraphicsItem::TransitionGraphicsItem(
         this->setCurved(true);
     }
 
-    this->setStartReduction(transitionStartReduction);
     TransitionGraphicsItem::refreshDisplay();
 }
 TransitionGraphicsItem::TransitionGraphicsItem(const QJsonObject& p_JsonObject,
                                                I_ConnectableContainer* p_Container):
-    GraphicConnector(p_JsonObject, p_Container)
-  , m_Arrow()
+    I_ArrowGraphicsItem(p_JsonObject, p_Container)
   , m_LabelPosition()
   , m_LabelWidth()
   , m_Text(nullptr)
@@ -84,7 +71,6 @@ TransitionGraphicsItem::TransitionGraphicsItem(const QJsonObject& p_JsonObject,
         this->setCurved(true);
     }
 
-    this->setStartReduction(transitionStartReduction);
     TransitionGraphicsItem::refreshDisplay();
 }
 
@@ -134,43 +120,6 @@ const QString& TransitionGraphicsItem::getStereotype() const
     return m_Stereotype;
 }
 
-void TransitionGraphicsItem::reroute()
-{
-    GraphicConnector::reroute();
-
-    this->refreshDisplay();
-}
-
-void TransitionGraphicsItem::select()
-{
-    GraphicConnector::select();
-
-    if( true == this->isFullySelected() )
-    {
-        this->openConfiguration();
-    }
-}
-void TransitionGraphicsItem::select(QPoint p_Pos)
-{
-    GraphicConnector::select(p_Pos);
-
-    if( true == this->isFullySelected() )
-    {
-        this->openConfiguration();
-    }
-}
-
-void TransitionGraphicsItem::unselect()
-{
-    GraphicConnector::unselect();
-
-    this->closeConfiguration();
-}
-
-QString TransitionGraphicsItem::getSelectableType() const
-{
-    return SERIALIZABLE_NAME;
-}
 QStringList TransitionGraphicsItem::getSearchFields() const
 {
     QStringList l_Ret;
@@ -264,60 +213,9 @@ void TransitionGraphicsItem::setupLabel()
 
 void TransitionGraphicsItem::refreshDisplay()
 {
-    this->clear();
+    I_ArrowGraphicsItem::refreshDisplay();
 
-    GraphicConnector::refreshDisplay();
-
-    this->setupArrow();
     this->setupLabel();
-}
-
-void TransitionGraphicsItem::clear()
-{
-    GraphicConnector::clear();
-
-    for( unsigned short i_arrow=0U; i_arrow < m_Arrow.count(); i_arrow++ )
-    {
-        this->removeFromGroup(m_Arrow[i_arrow]);
-        delete m_Arrow[i_arrow];
-    }
-    m_Arrow.clear();
-}
-
-void TransitionGraphicsItem::setupArrow()
-{
-    static const unsigned short ARROW_DEPTH = 10U;
-    static const unsigned short ARROW_WIDTH = 10U;
-
-    // The middle point is the point in the middle of the tip, only for computation ease
-    qreal l_lastLineAngle = this->getLastLineAngle();
-    QPointF l_MiddlePoint;
-    l_MiddlePoint.setX(this->getPath().last().x() - (qCos(l_lastLineAngle)*ARROW_DEPTH));
-    l_MiddlePoint.setY(this->getPath().last().y() + (qSin(l_lastLineAngle)*ARROW_DEPTH));
-
-    QList<QPointF> l_Points;
-    // 3 points are needed to define the arrow
-    l_Points.append(this->getPath().last()); // first point is end of line
-    qreal l_currentPointAngle = l_lastLineAngle + (M_PI/2.0);
-    l_Points.append(QPointF(l_MiddlePoint.x() + qCos(l_currentPointAngle)*ARROW_WIDTH,
-                    l_MiddlePoint.y() - qSin(l_currentPointAngle)*ARROW_WIDTH));
-    l_currentPointAngle += (M_PI);
-    l_Points.append(QPointF(l_MiddlePoint.x() + qCos(l_currentPointAngle)*ARROW_WIDTH,
-                    l_MiddlePoint.y() - qSin(l_currentPointAngle)*ARROW_WIDTH));
-
-    for( unsigned short i_arrow=0U; i_arrow < m_Arrow.count(); i_arrow++ )
-    {
-        this->removeFromGroup(m_Arrow[i_arrow]);
-        delete m_Arrow[i_arrow];
-    }
-    m_Arrow.clear();
-
-    m_Arrow.append(new QGraphicsLineItem(QLineF(l_Points[0], l_Points[1])));
-    m_Arrow.last()->setPen(QPen(TRANSITION_COLOR, TRANSITION_THICKNESS));
-    this->addToGroup(m_Arrow.last());
-    m_Arrow.append(new QGraphicsLineItem(QLineF(l_Points[0], l_Points[2])));
-    m_Arrow.last()->setPen(QPen(TRANSITION_COLOR, TRANSITION_THICKNESS));
-    this->addToGroup(m_Arrow.last());
 }
 
 void TransitionGraphicsItem::openConfiguration()
@@ -349,15 +247,7 @@ void TransitionGraphicsItem::applyConfiguration()
     this->setPathIsForced(!this->getConfig<TransitionConfiguration>().getAutoRoute());
     this->setCurved(this->getConfig<TransitionConfiguration>().getCurvedInfo());
 
-    if( false == this->getPathIsForced() )
-    {
-        this->route(this->getPath().first(),
-                    this->getPath().last());
-    }
-
-    this->getDiagramContainer()->changed(this);
-
-    this->closeConfiguration();
+    this->configurationApplied();
 }
 
 QJsonObject TransitionGraphicsItem::toJson() const

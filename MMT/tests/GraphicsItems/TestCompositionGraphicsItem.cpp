@@ -1,6 +1,6 @@
 #include <TestCompositionGraphicsItem.h>
 
-#include <ConfigurationContexts/CompositionConfiguration.h>
+#include <ConfigurationContexts/OwnershipConfiguration.h>
 #include <GraphicsItems/CompositionGraphicsItem.h>
 
 #include <tests/stubs/Engine/ConnectedItems.h>
@@ -78,19 +78,19 @@ void TestCompositionGraphicsItem::labelPosition()
 
 void TestCompositionGraphicsItem::selection()
 {
-    checkConnectorSelection<CompositionGraphicsItem, CompositionConfiguration>();
+    checkConnectorSelection<CompositionGraphicsItem, OwnershipConfiguration>();
 }
 
 void TestCompositionGraphicsItem::autoRoute()
 {
-    checkConnectorAutoRoute<CompositionGraphicsItem, CompositionConfiguration>();
+    checkConnectorAutoRoute<CompositionGraphicsItem, OwnershipConfiguration>();
 }
 
 void TestCompositionGraphicsItem::configuration()
 {
     Fixture f;
     f.m_Connector->setAttributeNames(QList<QString>() << "m_First");
-    CompositionConfiguration& l_Config = f.m_Connector->getConfig<CompositionConfiguration>();
+    OwnershipConfiguration& l_Config = f.m_Connector->getConfig<OwnershipConfiguration>();
     f.m_Connector->select();
     QCOMPARE(l_Config.getAttributes(), QList<QString>() << "m_First");
 

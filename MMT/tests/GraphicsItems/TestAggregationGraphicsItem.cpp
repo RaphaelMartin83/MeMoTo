@@ -1,6 +1,6 @@
 #include <TestAggregationGraphicsItem.h>
 
-#include <ConfigurationContexts/AggregationConfiguration.h>
+#include <ConfigurationContexts/OwnershipConfiguration.h>
 #include <GraphicsItems/AggregationGraphicsItem.h>
 
 #include <tests/stubs/Engine/ConnectedItems.h>
@@ -78,19 +78,19 @@ void TestAggregationGraphicsItem::labelPosition()
 
 void TestAggregationGraphicsItem::selection()
 {
-    checkConnectorSelection<AggregationGraphicsItem, AggregationConfiguration>();
+    checkConnectorSelection<AggregationGraphicsItem, OwnershipConfiguration>();
 }
 
 void TestAggregationGraphicsItem::autoRoute()
 {
-    checkConnectorAutoRoute<AggregationGraphicsItem, AggregationConfiguration>();
+    checkConnectorAutoRoute<AggregationGraphicsItem, OwnershipConfiguration>();
 }
 
 void TestAggregationGraphicsItem::configuration()
 {
     Fixture f;
     f.m_Connector->setAttributeNames(QList<QString>() << "m_First");
-    AggregationConfiguration& l_Config = f.m_Connector->getConfig<AggregationConfiguration>();
+    OwnershipConfiguration& l_Config = f.m_Connector->getConfig<OwnershipConfiguration>();
     f.m_Connector->select();
     QCOMPARE(l_Config.getAttributes(), QList<QString>() << "m_First");
 

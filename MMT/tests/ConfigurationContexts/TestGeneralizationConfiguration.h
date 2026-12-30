@@ -8,6 +8,7 @@ private slots:
     void autoRoute();
     void curved();
     void focus();
+    void tabOrder();
     void okAndCancel();
     void noListener();
 };
