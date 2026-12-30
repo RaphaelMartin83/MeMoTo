@@ -60,6 +60,9 @@ void ConfigWidget::deleteInstance()
 
 void ConfigWidget::open(I_ConfigurationContent* p_Widget)
 {
+    // Errors can be displayed before the window is created
+    ConfigWidget::getInstance();
+
     Q_ASSERT(nullptr != m_Layout);
     Q_ASSERT(nullptr != p_Widget);
     Q_ASSERT(nullptr != m_ContentsStack);

@@ -1,5 +1,6 @@
 #include <TestMeMoToLoader.h>
 
+#include <QJsonDocument>
 #include <QTemporaryDir>
 
 #include <Engine/MeMoToLoader.h>
@@ -28,7 +29,9 @@ void TestMeMoToLoader::arrayRoundTrip()
     QByteArray l_Array;
     MeMoToLoader::JsonToArray(sample(), l_Array);
 
-    QCOMPARE(MeMoToLoader::loadFromArray(l_Array), sample());
+    QJsonObject l_Loaded;
+    QVERIFY(MeMoToLoader::loadFromArray(l_Array, l_Loaded));
+    QCOMPARE(l_Loaded, sample());
     QCOMPARE(ErrorDisplayer_count, 0U);
 }
 
@@ -43,11 +46,21 @@ void TestMeMoToLoader::windowsEndOfLines()
 
 void TestMeMoToLoader::invalidArray()
 {
-    QVERIFY(MeMoToLoader::loadFromArray("{\n\"Name\": \"A\",\n oops }").isEmpty());
+    QJsonObject l_Loaded = sample();
+    QVERIFY(!MeMoToLoader::loadFromArray("{\n\"Name\": \"A\",\n oops }", l_Loaded));
+    QCOMPARE(l_Loaded, sample());
 
     QCOMPARE(ErrorDisplayer_count, 1U);
     QCOMPARE(ErrorDisplayer_lastTitle, QString("JSON ERROR"));
-    QVERIFY(ErrorDisplayer_lastText.endsWith("at line 2"));
+    QVERIFY(ErrorDisplayer_lastText.endsWith("at line 3"));
+}
+
+void TestMeMoToLoader::arrayIsNotAnObject()
+{
+    QJsonObject l_Loaded = sample();
+    QVERIFY(!MeMoToLoader::loadFromArray("[1, 2]", l_Loaded));
+    QCOMPARE(l_Loaded, sample());
+    QCOMPARE(ErrorDisplayer_count, 1U);
 }
 
 void TestMeMoToLoader::fileRoundTrip()
@@ -56,12 +69,12 @@ void TestMeMoToLoader::fileRoundTrip()
     QVERIFY(l_Dir.isValid());
     QFile l_File(l_Dir.filePath("sample.memoto"));
 
-    MeMoToLoader::saveToFile(l_File, sample());
+    QVERIFY(MeMoToLoader::saveToFile(l_File, sample()));
     QVERIFY(l_File.exists());
-    QVERIFY(!l_File.isOpen());
 
-    QCOMPARE(MeMoToLoader::loadFromFile(l_File), sample());
-    QVERIFY(!l_File.isOpen());
+    QJsonObject l_Loaded;
+    QVERIFY(MeMoToLoader::loadFromFile(l_File, l_Loaded));
+    QCOMPARE(l_Loaded, sample());
     QCOMPARE(ErrorDisplayer_count, 0U);
 }
 
@@ -70,9 +83,101 @@ void TestMeMoToLoader::missingFile()
     QTemporaryDir l_Dir;
     QFile l_File(l_Dir.filePath("missing.memoto"));
 
-    QVERIFY(MeMoToLoader::loadFromFile(l_File).isEmpty());
+    QJsonObject l_Loaded = sample();
+    QVERIFY(!MeMoToLoader::loadFromFile(l_File, l_Loaded));
+    QCOMPARE(l_Loaded, sample());
 
     QCOMPARE(ErrorDisplayer_count, 1U);
     QCOMPARE(ErrorDisplayer_lastTitle, QString("File not found!"));
     QCOMPARE(ErrorDisplayer_lastText, l_File.fileName());
+}
+
+static void write(const QString& p_FileName, const QByteArray& p_Content)
+{
+    QFile l_File(p_FileName);
+    QVERIFY(l_File.open(QIODevice::WriteOnly));
+    QCOMPARE(l_File.write(p_Content), p_Content.size());
+}
+static QByteArray read(const QString& p_FileName)
+{
+    QFile l_File(p_FileName);
+    return l_File.open(QIODevice::ReadOnly) ? l_File.readAll() : QByteArray();
+}
+
+void TestMeMoToLoader::unreadableFile()
+{
+    // A directory exists, but can't be opened
+    QTemporaryDir l_Dir;
+    QFile l_File(l_Dir.path());
+
+    QJsonObject l_Loaded = sample();
+    QVERIFY(!MeMoToLoader::loadFromFile(l_File, l_Loaded));
+    QCOMPARE(l_Loaded, sample());
+    QCOMPARE(ErrorDisplayer_count, 1U);
+    QCOMPARE(ErrorDisplayer_lastTitle, QString("File can't be read!"));
+}
+
+void TestMeMoToLoader::invalidFile()
+{
+    // As left by a merge
+    QTemporaryDir l_Dir;
+    QFile l_File(l_Dir.filePath("conflict.memoto"));
+    write(l_File.fileName(), "{\n<<<<<<< HEAD\n}");
+
+    QJsonObject l_Loaded = sample();
+    QVERIFY(!MeMoToLoader::loadFromFile(l_File, l_Loaded));
+    QCOMPARE(l_Loaded, sample());
+    QCOMPARE(ErrorDisplayer_count, 1U);
+    QVERIFY(ErrorDisplayer_lastText.endsWith("at line 2"));
+}
+
+void TestMeMoToLoader::saveFailure()
+{
+    QTemporaryDir l_Dir;
+    QFile l_File(l_Dir.filePath("missing/sample.memoto"));
+
+    QVERIFY(!MeMoToLoader::saveToFile(l_File, sample()));
+    QVERIFY(!l_File.exists());
+    QCOMPARE(ErrorDisplayer_count, 1U);
+    QCOMPARE(ErrorDisplayer_lastTitle, QString("File not saved!"));
+    QVERIFY(ErrorDisplayer_lastText.startsWith(l_File.fileName()));
+}
+
+void TestMeMoToLoader::versionIsWritten()
+{
+    QTemporaryDir l_Dir;
+    QFile l_File(l_Dir.filePath("sample.memoto"));
+    QVERIFY(MeMoToLoader::saveToFile(l_File, sample()));
+
+    const QJsonObject l_Written = QJsonDocument::fromJson(read(l_File.fileName())).object();
+    QCOMPARE(l_Written["FormatVersion"].toInt(), MeMoToLoader::FORMAT_VERSION);
+}
+
+void TestMeMoToLoader::versionIsChecked_data()
+{
+    QTest::addColumn<QByteArray>("version");
+    QTest::addColumn<QString>("error");
+    QTest::newRow("before versions") << QByteArray() << QString();
+    QTest::newRow("current") << QByteArray("\"FormatVersion\": 1,") << QString();
+    QTest::newRow("too recent") << QByteArray("\"FormatVersion\": 1000,") << QString("File too recent!");
+    QTest::newRow("zero") << QByteArray("\"FormatVersion\": 0,") << QString("Invalid format version!");
+    QTest::newRow("text") << QByteArray("\"FormatVersion\": \"1\",") << QString("Invalid format version!");
+}
+void TestMeMoToLoader::versionIsChecked()
+{
+    QFETCH(QByteArray, version);
+    QFETCH(QString, error);
+    QTemporaryDir l_Dir;
+    QFile l_File(l_Dir.filePath("sample.memoto"));
+    write(l_File.fileName(), "{" + version + "\"ClassDiagram\": {}}");
+
+    QJsonObject l_Loaded;
+    QCOMPARE(MeMoToLoader::loadFromFile(l_File, l_Loaded), error.isEmpty());
+    // The version is not a diagram
+    QCOMPARE(l_Loaded.keys(), error.isEmpty() ? QStringList("ClassDiagram") : QStringList());
+    QCOMPARE(ErrorDisplayer_count, error.isEmpty() ? 0U : 1U);
+    if( !error.isEmpty() )
+    {
+        QCOMPARE(ErrorDisplayer_lastTitle, error);
+    }
 }

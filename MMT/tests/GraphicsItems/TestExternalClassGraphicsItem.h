@@ -7,6 +7,7 @@ class TestExternalClassGraphicsItem: public QObject
 private slots:
     void init();
     void loadsContentFromFile();
+    void keepsContentOnInvalidFile();
     void unknownClass();
     void selection();
     void configuration();

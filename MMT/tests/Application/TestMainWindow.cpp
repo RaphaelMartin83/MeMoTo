@@ -24,12 +24,13 @@ class FakeFileManager: public I_FileManager
 {
 public:
     virtual bool hasChangesUnsaved() const { return m_hasChanges; }
-    virtual void saveDiagrams() { m_saveCount++; }
-    virtual void loadDiagrams() { m_loadCount++; }
+    virtual bool saveDiagrams() { m_saveCount++; return m_isWorking; }
+    virtual bool loadDiagrams() { m_loadCount++; return m_isWorking; }
     virtual void setFileName(const QString& p_FileName) { m_FileName = p_FileName; }
     virtual const QString& getFileName() const { return m_FileName; }
 
     bool m_hasChanges = false;
+    bool m_isWorking = true;
     unsigned int m_saveCount = 0U;
     unsigned int m_loadCount = 0U;
     QString m_FileName;
@@ -276,6 +277,19 @@ void TestMainWindow::saveAs()
     QVERIFY(nullptr != opened<SaveFileConfiguration>());
 }
 
+void TestMainWindow::saveFailure()
+{
+    s_FileManager.m_FileName = "diagram.memoto";
+    s_FileManager.m_isWorking = false;
+    triggerMenu("Save as");
+    s_Window->fileSelectedForSaving("other.memoto");
+
+    // Next save goes to the file which works
+    QCOMPARE(s_FileManager.m_saveCount, 1U);
+    QCOMPARE(s_FileManager.m_FileName, QString("diagram.memoto"));
+    QCOMPARE(s_Window->windowTitle(), QString("MeMoTo on diagram.memoto (First)"));
+}
+
 void TestMainWindow::cancelSave()
 {
     triggerMenu("Save");
@@ -328,6 +342,20 @@ void TestMainWindow::loadMissingFile()
     s_Window->fileSelectedForLoading("missing.memoto");
     QCOMPARE(s_FileManager.m_loadCount, 0U);
     QCOMPARE(s_FileManager.m_FileName, QString());
+}
+
+void TestMainWindow::loadFailure()
+{
+    QTemporaryFile l_File;
+    QVERIFY(l_File.open());
+    s_FileManager.m_FileName = "diagram.memoto";
+    s_FileManager.m_isWorking = false;
+    s_Window->fileSelectedForLoading(l_File.fileName());
+
+    // Saving must not write the current diagrams in the other file
+    QCOMPARE(s_FileManager.m_loadCount, 1U);
+    QCOMPARE(s_FileManager.m_FileName, QString("diagram.memoto"));
+    QCOMPARE(s_Window->windowTitle(), QString("MeMoTo on diagram.memoto (First)"));
 }
 
 void TestMainWindow::newInstance()

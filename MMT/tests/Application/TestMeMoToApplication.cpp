@@ -3,6 +3,7 @@
 #include <QProcess>
 #include <QTemporaryDir>
 
+#include <Engine/ErrorDisplayer.h>
 #include <Engine/MeMoToLoader.h>
 #include <GraphicsItems/StateGraphicsItem.h>
 #include <MeMoToApplication.h>
@@ -10,6 +11,8 @@
 static const char* s_ChildVariable = "MEMOTO_TEST_CHILD";
 // Exit code of the children which had to be stopped, because they entered into the event loop
 static const int s_StillRunning = 42;
+// Same, when the application has no file to save into
+static const int s_StillRunningWithoutFile = 43;
 
 static QTemporaryDir* s_Dir = nullptr;
 static MeMoToApplication* s_Application = nullptr;
@@ -46,6 +49,17 @@ static QString filePath()
     return s_Dir->filePath("diagram.memoto");
 }
 
+static void tellVisibleErrors()
+{
+    for( QWidget* i_widget: QApplication::allWidgets() )
+    {
+        if( (nullptr != dynamic_cast<ErrorDisplayer*>(i_widget)) && i_widget->isVisible() )
+        {
+            qDebug() << "Error is visible";
+        }
+    }
+}
+
 // The application can only be created and executed once per process: this executable also behaves as
 // the real application, with its own arguments, when asked by the variable
 int main(int argc, char** argv)
@@ -56,10 +70,19 @@ int main(int argc, char** argv)
         bool l_isRunning = false;
         // Several times: when the server stops, the window opens and enters into its own event loop
         QTimer l_Timer;
-        QObject::connect(&l_Timer, &QTimer::timeout, [&l_isRunning]() { l_isRunning = true; QCoreApplication::quit(); });
+        QObject::connect(&l_Timer, &QTimer::timeout, [&l_isRunning]()
+        {
+            l_isRunning = true;
+            tellVisibleErrors();
+            QCoreApplication::quit();
+        });
         l_Timer.start(100);
         const int l_Ret = l_Application.exec();
-        return l_isRunning ? s_StillRunning : l_Ret;
+        if( !l_isRunning )
+        {
+            return l_Ret;
+        }
+        return l_Application.getFileName().isEmpty() ? s_StillRunningWithoutFile : s_StillRunning;
     }
 
     QTemporaryDir l_Dir;
@@ -199,6 +222,51 @@ void TestMeMoToApplication::saveAndLoad()
     QCOMPARE(l_Loaded, l_Data);
 }
 
+void TestMeMoToApplication::saveFailure()
+{
+    window()->getCurrentDiagram()->changed(nullptr);
+    s_Application->setFileName(s_Dir->filePath("missing/copy.memoto"));
+    QVERIFY(!s_Application->saveDiagrams());
+    QVERIFY(s_Application->hasChangesUnsaved());
+
+    s_Application->setFileName(s_Dir->filePath("copy.memoto"));
+    QVERIFY(s_Application->saveDiagrams());
+    QVERIFY(!s_Application->hasChangesUnsaved());
+}
+
+// Files which can't be loaded
+static void addInvalidFiles()
+{
+    QTest::addColumn<QByteArray>("content");
+    QTest::newRow("merge conflict") << QByteArray("{\n<<<<<<< HEAD\n}");
+    QTest::newRow("too recent") << QByteArray("{\"FormatVersion\": 1000}");
+}
+static QString writeInvalidFile(const QByteArray& p_Content)
+{
+    QFile l_File(s_Dir->filePath("invalid.memoto"));
+    const bool l_isWritten = l_File.open(QIODevice::WriteOnly) && (p_Content.size() == l_File.write(p_Content));
+    return l_isWritten ? l_File.fileName() : QString();
+}
+
+void TestMeMoToApplication::loadFailure_data()
+{
+    addInvalidFiles();
+}
+void TestMeMoToApplication::loadFailure()
+{
+    QFETCH(QByteArray, content);
+    QJsonObject l_Before;
+    MeMoToApplication::getApplicationData(l_Before);
+
+    s_Application->setFileName(writeInvalidFile(content));
+    QVERIFY(!s_Application->loadDiagrams());
+
+    QJsonObject l_After;
+    MeMoToApplication::getApplicationData(l_After);
+    QVERIFY(!l_After.isEmpty());
+    QCOMPARE(l_After, l_Before);
+}
+
 void TestMeMoToApplication::displayModeTick()
 {
     // The file is loaded again
@@ -251,6 +319,40 @@ void TestMeMoToApplication::outputSvg()
     QCOMPARE(0 == l_exitCode, success);
 }
 
+void TestMeMoToApplication::outputSvgWithoutDiagram_data()
+{
+    addInvalidFiles();
+    QTest::newRow("missing") << QByteArray();
+}
+void TestMeMoToApplication::outputSvgWithoutDiagram()
+{
+    QFETCH(QByteArray, content);
+    const QString l_Input = content.isEmpty() ? s_Dir->filePath("missing.memoto") : writeInvalidFile(content);
+    const QString l_Output = s_Dir->filePath("nothing.svg");
+
+    QByteArray l_Text;
+    QCOMPARE(run(QStringList() << "--output-svg" << l_Output << l_Input, &l_Text), EXIT_FAILURE);
+    QVERIFY(!QFile::exists(l_Output));
+    // Told on the console, there is no window
+    QVERIFY(l_Text.contains("JSON ERROR") || l_Text.contains("File too recent!") || l_Text.contains("File not found!"));
+}
+
+void TestMeMoToApplication::openInvalidFile_data()
+{
+    addInvalidFiles();
+}
+void TestMeMoToApplication::openInvalidFile()
+{
+    QFETCH(QByteArray, content);
+
+    // Saving asks for another file
+    QByteArray l_Output;
+    QCOMPARE(run(QStringList(writeInvalidFile(content)), &l_Output), s_StillRunningWithoutFile);
+    QVERIFY(l_Output.contains("Error is visible"));
+    // A new file can be created from the command line
+    QCOMPARE(run(QStringList(s_Dir->filePath("new.memoto"))), s_StillRunning);
+}
+
 void TestMeMoToApplication::server_data()
 {
     QTest::addColumn<QStringList>("arguments");
@@ -288,5 +390,5 @@ void TestMeMoToApplication::badPeriod()
 void TestMeMoToApplication::client()
 {
     // Nobody listens to this port, but this is not fatal
-    QCOMPARE(run(QStringList() << "--client" << "--interface" << "127.0.0.1" << "--port" << "1"), s_StillRunning);
+    QCOMPARE(run(QStringList() << "--client" << "--interface" << "127.0.0.1" << "--port" << "1"), s_StillRunningWithoutFile);
 }

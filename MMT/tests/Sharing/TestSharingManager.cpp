@@ -51,7 +51,9 @@ static QByteArray encode(const QJsonObject& p_Data)
 }
 static QJsonObject decode(const QByteArray& p_Payload)
 {
-    return MeMoToLoader::loadFromArray(qUncompress(p_Payload));
+    QJsonObject l_Ret;
+    MeMoToLoader::loadFromArray(qUncompress(p_Payload), l_Ret);
+    return l_Ret;
 }
 
 static quint16 freePort()
@@ -131,6 +133,17 @@ void TestSharingManager::serverReadOnly()
     s_isReadOnly = false;
     SharingManager::getInstance().dataChanged(encode(data("from client")));
     QCOMPARE(s_ApplicationData, data("from client"));
+}
+
+void TestSharingManager::invalidData()
+{
+    s_ApplicationData = data("initial");
+    SharingManager::getInstance().dataChanged("not compressed");
+    SharingManager::getInstance().dataChanged(qCompress(QByteArray("{ oops")));
+
+    QCOMPARE(s_ApplicationData, data("initial"));
+    QCOMPARE(s_setDataCount, 0U);
+    QVERIFY(nullptr != dynamic_cast<ErrorDisplayer*>(displayed()));
 }
 
 void TestSharingManager::client()

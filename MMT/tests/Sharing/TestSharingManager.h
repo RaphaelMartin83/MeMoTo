@@ -10,6 +10,7 @@ private slots:
     void notStarted();
     void server();
     void serverReadOnly();
+    void invalidData();
     void client();
     void connectionRefused();
     void startAndStopFromConfiguration();

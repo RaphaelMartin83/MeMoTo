@@ -255,7 +255,11 @@ void I_DiagramContainer::pastePressed()
     QClipboard* l_pClipboard = QApplication::clipboard();
     QByteArray l_currentClipboard = l_pClipboard->text().toUtf8();
 
-    QJsonObject l_JsonObject = MeMoToLoader::loadFromArray(l_currentClipboard);
+    QJsonObject l_JsonObject;
+    if( !MeMoToLoader::loadFromArray(l_currentClipboard, l_JsonObject) )
+    {
+        return;
+    }
 
     QPoint l_MiddlePointToPaste;
     QJsonObject::iterator l_tmpObject;

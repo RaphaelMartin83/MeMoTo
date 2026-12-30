@@ -45,8 +45,8 @@ public:
 
     bool hasChangesUnsaved() const;
 
-    void saveDiagrams();
-    void loadDiagrams();
+    bool saveDiagrams();
+    bool loadDiagrams();
 
     void setFileName(const QString& p_FileName);
     const QString& getFileName() const;
@@ -58,7 +58,8 @@ public:
 
 private:
     void createAndHandleArguments();
-    void loadFileIfNeeded();
+    // Returns false if there was a file to load, but it failed
+    bool loadFileIfNeeded();
     static void focusItemIfAsked();
     static void autoConnectIfAsked();
     // All return the exit code of the application

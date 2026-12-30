@@ -43,15 +43,20 @@ MeMoToApplication::MeMoToApplication(int& argc, char** argv):
 int MeMoToApplication::exec()
 {
     createDiagrams();
-    loadFileIfNeeded();
+    const bool l_isLoaded = loadFileIfNeeded();
 
     if( "" != MeMoToApplication::getPNGToCreate() )
     {
-        return runPNGDump();
+        return l_isLoaded ? runPNGDump() : EXIT_FAILURE;
     }
     if( isServer() )
     {
         return runAsServer();
+    }
+    if( !l_isLoaded && QFile::exists(m_FileName) )
+    {
+        // Saving must not overwrite a file which could not be read
+        m_FileName = "";
     }
     return runAsGUI();
 }
@@ -176,24 +181,32 @@ bool MeMoToApplication::hasChangesUnsaved() const
     return m_hasChangesUnsaved;
 }
 
-void MeMoToApplication::saveDiagrams()
+bool MeMoToApplication::saveDiagrams()
 {
     QJsonObject l_JSonGlobal;
     MeMoToApplication::getApplicationData(l_JSonGlobal);
 
     QFile l_File(m_FileName);
-    MeMoToLoader::saveToFile(l_File, l_JSonGlobal);
+    if( !MeMoToLoader::saveToFile(l_File, l_JSonGlobal) )
+    {
+        return false;
+    }
 
     m_hasChangesUnsaved = false;
 
     sm_MW->updateTitle();
+    return true;
 }
 
-void MeMoToApplication::loadDiagrams()
+bool MeMoToApplication::loadDiagrams()
 {
     QFile l_File(m_FileName);
 
-    QJsonObject l_JsonObject = MeMoToLoader::loadFromFile(l_File);
+    QJsonObject l_JsonObject;
+    if( !MeMoToLoader::loadFromFile(l_File, l_JsonObject) )
+    {
+        return false;
+    }
 
     setApplicationData(l_JsonObject);
 
@@ -205,6 +218,7 @@ void MeMoToApplication::loadDiagrams()
     }
 
     SharingManager::getInstance().pushModifications();
+    return true;
 }
 
 void MeMoToApplication::setFileName(const QString& p_FileName)
@@ -327,12 +341,9 @@ void MeMoToApplication::createAndHandleArguments()
     }
 }
 
-void MeMoToApplication::loadFileIfNeeded()
+bool MeMoToApplication::loadFileIfNeeded()
 {
-    if( "" != m_FileName )
-    {
-        loadDiagrams();
-    }
+    return ("" == m_FileName) || loadDiagrams();
 }
 
 void MeMoToApplication::focusItemIfAsked()

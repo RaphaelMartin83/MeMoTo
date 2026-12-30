@@ -9,6 +9,13 @@ private slots:
     void arrayRoundTrip();
     void windowsEndOfLines();
     void invalidArray();
+    void arrayIsNotAnObject();
     void fileRoundTrip();
     void missingFile();
+    void unreadableFile();
+    void invalidFile();
+    void saveFailure();
+    void versionIsWritten();
+    void versionIsChecked_data();
+    void versionIsChecked();
 };

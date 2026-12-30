@@ -11,6 +11,7 @@ Please note that this program is in it's early development stages and has flows 
 - Text file based, readable and writable from text editors to solve conflicts and understand diffs in a pull request.
 - Simple GUI: I didn't want one of those modeling tools leaving you a quarter of your screen to see what you draw.
 - Pluggable: Json files are saved, read it with a code generator? Easy.
+- Versioned files: `FormatVersion` is written in each file. A file from a more recent format is refused instead of being misread.
 - LightWeight: C++ over Qt for cross platform code
 - No project file: Link between diagrams are made with environment variables, no project file to easily integrate to CI/CD
 
@@ -55,7 +56,7 @@ Note: The sharing feature works like when hosting a videogame. The person with d
 - You need to be composed of a toolbox, itself implementing I_ToolBox
 - Check SMDiagramScene and SMToolBoxScene for an example
 - You can create your tools and items implementing I_Tool and the item type you want
-- Plug your diagram into MainWindow::initDiagrams() method, you're good to go!
+- Plug your diagram into MeMoToApplication::createDiagrams() method, you're good to go!
 
 # How to build
 - On windows, nothing exists yet, you need to install Qt and compile yourself, sorry!

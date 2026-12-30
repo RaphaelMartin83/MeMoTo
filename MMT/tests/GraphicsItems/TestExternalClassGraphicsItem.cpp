@@ -65,6 +65,22 @@ void TestExternalClassGraphicsItem::loadsContentFromFile()
     QCOMPARE(f.m_Class->getAttributesList(), QList<QString>() << "m_isRunning");
 }
 
+void TestExternalClassGraphicsItem::keepsContentOnInvalidFile()
+{
+    Fixture f;
+    f.m_Class->setName("Engine");
+    f.m_Class->setRootAndPath(f.m_Dir.path(), f.fileName());
+    f.m_Class->refreshDisplay();
+
+    QFile l_File(f.m_Dir.filePath(f.fileName()));
+    QVERIFY(l_File.open(QIODevice::WriteOnly));
+    l_File.write("{ oops");
+    l_File.close();
+    f.m_Class->refreshDisplay();
+
+    QCOMPARE(f.m_Class->getMethodsList(), QList<QString>() << "run()");
+}
+
 void TestExternalClassGraphicsItem::unknownClass()
 {
     Fixture f;

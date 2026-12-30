@@ -12,11 +12,18 @@ private slots:
     void focus();
     void data();
     void saveAndLoad();
+    void saveFailure();
+    void loadFailure_data();
+    void loadFailure();
     void displayModeTick();
     void changes();
     void closeAsked();
     void outputSvg_data();
     void outputSvg();
+    void outputSvgWithoutDiagram_data();
+    void outputSvgWithoutDiagram();
+    void openInvalidFile_data();
+    void openInvalidFile();
     void server_data();
     void server();
     void serverWithoutInterface();

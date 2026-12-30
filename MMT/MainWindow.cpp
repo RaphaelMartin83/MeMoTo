@@ -139,11 +139,15 @@ void MainWindow::hideDropView()
 void MainWindow::fileSelectedForSaving(QString p_File)
 {
     Q_ASSERT(nullptr != m_FileManager);
+    const QString l_PreviousFile = m_FileManager->getFileName();
     m_FileManager->setFileName(p_File);
 
     ConfigWidget::close();
 
-    m_FileManager->saveDiagrams();
+    if( !m_FileManager->saveDiagrams() )
+    {
+        m_FileManager->setFileName(l_PreviousFile);
+    }
     this->updateTitle();
 }
 void MainWindow::fileSavingCanceled()
@@ -156,11 +160,16 @@ void MainWindow::fileSelectedForLoading(QString p_File)
     if( QFile(p_File).exists() )
     {
         Q_ASSERT(nullptr != m_FileManager);
+        const QString l_PreviousFile = m_FileManager->getFileName();
         m_FileManager->setFileName(p_File);
 
         ConfigWidget::close();
 
-        m_FileManager->loadDiagrams();
+        if( !m_FileManager->loadDiagrams() )
+        {
+            // Diagrams displayed still are the ones of the previous file
+            m_FileManager->setFileName(l_PreviousFile);
+        }
         this->updateTitle();
     }
 }

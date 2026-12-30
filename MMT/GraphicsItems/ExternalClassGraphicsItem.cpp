@@ -43,10 +43,9 @@ void ExternalClassGraphicsItem::refreshDisplay()
     QFile l_File;
     QString l_FileString = this->getResolvedFullPath();
     l_File.setFileName(l_FileString);
-    if( l_File.exists() )
+    QJsonObject l_JsonObject;
+    if( l_File.exists() && MeMoToLoader::loadFromFile(l_File, l_JsonObject) )
     {
-        QJsonObject l_JsonObject = MeMoToLoader::loadFromFile(l_File);
-
         // Finds myself into the json file
         // Breaks encapsulation, todo: improve
         QJsonObject::iterator l_tmpObjectFound = l_JsonObject.find("ClassDiagram");

@@ -121,8 +121,11 @@ void SharingManager::dataChanged(const QByteArray& p_Data)
 {
     if(!MeMoToApplication::isReadOnly())
     {
-        QJsonObject l_Json = MeMoToLoader::loadFromArray(qUncompress(p_Data));
-        MeMoToApplication::setApplicationData(l_Json);
+        QJsonObject l_Json;
+        if( MeMoToLoader::loadFromArray(qUncompress(p_Data), l_Json) )
+        {
+            MeMoToApplication::setApplicationData(l_Json);
+        }
     }
 }
 void SharingManager::newClientConnected()

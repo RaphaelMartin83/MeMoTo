@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QClipboard>
+#include <QDebug>
 
 #include <Engine/ErrorDisplayer.h>
 #include <CommonGraphics/ConfigWidget.h>
@@ -46,6 +47,9 @@ ErrorDisplayer::ErrorDisplayer()
 void ErrorDisplayer::displayError(const QString& p_ErrorTitle,
                                   const QString& p_ErrorText)
 {
+    // The only way to see it when running without a window
+    qWarning().noquote() << p_ErrorTitle << p_ErrorText;
+
     if( nullptr == s_Me )
     {
         s_Me = new ErrorDisplayer();

@@ -20,11 +20,13 @@ private slots:
     void saveNewFile();
     void saveKnownFile();
     void saveAs();
+    void saveFailure();
     void cancelSave();
     void load();
     void loadKnownFile();
     void loadNew();
     void loadMissingFile();
+    void loadFailure();
     void newInstance();
     void copyPasteDelete();
     void undoRedo();
