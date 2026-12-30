@@ -1,0 +1,509 @@
+#include <TestMainWindow.h>
+
+#include <QMimeData>
+#include <QTemporaryDir>
+#include <QTemporaryFile>
+
+#include <ConfigurationContexts/CloseWithoutSavingConfiguration.h>
+#include <ConfigurationContexts/FindConfiguration.h>
+#include <ConfigurationContexts/LoadFileConfiguration.h>
+#include <ConfigurationContexts/PrintImageConfiguration.h>
+#include <ConfigurationContexts/SaveFileConfiguration.h>
+#include <ConfigurationContexts/SharingConfiguration.h>
+#include <MainWindow.h>
+#include <ToolBoxScenes/ClassToolBoxScene.h>
+#include <ToolBoxScenes/SMToolBoxScene.h>
+
+#include <tests/stubs/Engine/FakeDiagram.h>
+#include <tests/stubs/Engine/InstanceLauncherStub.h>
+#include <tests/stubs/WidgetFinder.h>
+
+QTEST_MAIN(TestMainWindow)
+
+class FakeFileManager: public I_FileManager
+{
+public:
+    virtual bool hasChangesUnsaved() const { return m_hasChanges; }
+    virtual void saveDiagrams() { m_saveCount++; }
+    virtual void loadDiagrams() { m_loadCount++; }
+    virtual void setFileName(const QString& p_FileName) { m_FileName = p_FileName; }
+    virtual const QString& getFileName() const { return m_FileName; }
+
+    bool m_hasChanges = false;
+    unsigned int m_saveCount = 0U;
+    unsigned int m_loadCount = 0U;
+    QString m_FileName;
+};
+
+class FakeListener: public I_MainWindowListener
+{
+public:
+    virtual void closeAsked() { m_closeCount++; }
+    unsigned int m_closeCount = 0U;
+};
+
+class FirstDiagram: public FakeDiagram<SMToolBoxScene>
+{
+    virtual QString getDiagramString() { return "First"; }
+};
+class SecondDiagram: public FakeDiagram<ClassToolBoxScene>
+{
+    virtual QString getDiagramString() { return "Second"; }
+};
+
+// Configurations keep a pointer on the first window created, so there is only one for all the tests
+static MainWindow* s_Window = nullptr;
+static FirstDiagram* s_First = nullptr;
+static SecondDiagram* s_Second = nullptr;
+static FakeFileManager s_FileManager;
+static FakeListener s_Listener;
+
+// Returns the configuration currently opened
+template <class CONFIGURATION> CONFIGURATION* opened()
+{
+    const QLayout* l_Layout = ConfigWidget::getInstance().layout();
+    return (0 != l_Layout->count()) ? dynamic_cast<CONFIGURATION*>(l_Layout->itemAt(0)->widget()) : nullptr;
+}
+
+static void triggerMenu(const QString& p_Text)
+{
+    for( QAction* i_menu: s_Window->menuBar()->actions() )
+    {
+        for( QAction* i_action: i_menu->menu()->actions() )
+        {
+            if( p_Text == i_action->text() )
+            {
+                i_action->trigger();
+                return;
+            }
+        }
+    }
+    QFAIL(qPrintable("No menu called " + p_Text));
+}
+
+static void pressShortcut(QKeySequence::StandardKey p_Key)
+{
+    const QList<QKeySequence> l_Bindings = QKeySequence::keyBindings(p_Key);
+    QVERIFY(!l_Bindings.isEmpty());
+    const QKeyCombination l_Keys = l_Bindings.first()[0];
+    QTest::keyClick(s_Window, l_Keys.key(), l_Keys.keyboardModifiers());
+}
+
+void TestMainWindow::initTestCase()
+{
+    s_Window = new MainWindow();
+    s_Window->initGUI(QIcon());
+    s_Window->registerFileManager(&s_FileManager);
+    s_Window->registerListener(&s_Listener);
+    s_First = new FirstDiagram();
+    s_Second = new SecondDiagram();
+    s_Window->addDiagram(s_First);
+    s_Window->addDiagram(s_Second);
+    s_Window->show();
+}
+
+void TestMainWindow::init()
+{
+    s_FileManager = FakeFileManager();
+    s_Listener = FakeListener();
+    InstanceLauncher_count = 0U;
+    InstanceLauncher_lastArguments.clear();
+    while( opened<QWidget>() )
+    {
+        ConfigWidget::close();
+    }
+    s_First->clearAll();
+    s_Second->clearAll();
+    s_Window->switchToContext(0U, true);
+    s_First->selectToolByID(0U);
+}
+
+void TestMainWindow::cleanupTestCase()
+{
+    delete s_Window;
+}
+
+void TestMainWindow::title()
+{
+    s_Window->updateTitle();
+    QCOMPARE(s_Window->windowTitle(), QString("MeMoTo (First)"));
+
+    s_FileManager.m_hasChanges = true;
+    s_FileManager.m_FileName = "diagram.memoto";
+    s_Window->updateTitle();
+    QCOMPARE(s_Window->windowTitle(), QString("MeMoTo on diagram.memoto (First)*"));
+
+    // End of the path is the most interesting
+    s_FileManager.m_hasChanges = false;
+    s_FileManager.m_FileName = QString(200, 'a') + QString(100, 'b');
+    s_Window->updateTitle();
+    QCOMPARE(s_Window->windowTitle(), "MeMoTo on .." + QString(100, 'b') + " (First)");
+}
+
+void TestMainWindow::print()
+{
+    // Shall stay before any test opening the save configuration: the application crashes if it has
+    // been opened before this one, see printMenuClicked
+    QTemporaryDir l_Dir;
+    triggerMenu("Print");
+    PrintImageConfiguration* l_Config = opened<PrintImageConfiguration>();
+    QVERIFY(nullptr != l_Config);
+    QVERIFY(l_Config->getFilePathAndName().contains("First"));
+
+    s_Window->imagePrintingCanceled();
+    QVERIFY(nullptr == opened<PrintImageConfiguration>());
+
+    pressShortcut(QKeySequence::Print);
+    QVERIFY(nullptr != opened<PrintImageConfiguration>());
+    s_Window->imageSelectedForPrinting(l_Dir.filePath("diagram.svg"));
+    QVERIFY(nullptr == opened<PrintImageConfiguration>());
+    QVERIFY(QFile::exists(l_Dir.filePath("diagram.svg")));
+}
+
+void TestMainWindow::printKnownFile()
+{
+    s_FileManager.m_FileName = "diagram.memoto";
+    triggerMenu("Print");
+    QEXPECT_FAIL("", "Once the diagram has a file, printing saves it instead", Continue);
+    QVERIFY(nullptr != opened<PrintImageConfiguration>());
+}
+
+void TestMainWindow::switchDiagram()
+{
+    QGraphicsView* l_ToolBoxView = nullptr;
+    for( QGraphicsView* i_view: s_Window->findChildren<QGraphicsView*>() )
+    {
+        l_ToolBoxView = (nullptr == dynamic_cast<DiagramGraphicsView*>(i_view)) ? i_view : l_ToolBoxView;
+    }
+    QCOMPARE(s_Window->getCurrentDiagram(), static_cast<I_DiagramContainer*>(s_First));
+    QCOMPARE(l_ToolBoxView->scene(), static_cast<QGraphicsScene*>(s_First->getToolBox()));
+
+    QTest::mousePress(findButton(*s_Window, "->"), Qt::LeftButton);
+    QCOMPARE(s_Window->getCurrentDiagram(), static_cast<I_DiagramContainer*>(s_Second));
+    QCOMPARE(l_ToolBoxView->scene(), static_cast<QGraphicsScene*>(s_Second->getToolBox()));
+    QCOMPARE(s_Second->getView()->scene(), static_cast<QGraphicsScene*>(s_Second));
+    QCOMPARE(s_Window->windowTitle(), QString("MeMoTo (Second)"));
+
+    // Loops in both ways
+    QTest::mousePress(findButton(*s_Window, "->"), Qt::LeftButton);
+    QCOMPARE(s_Window->getCurrentDiagram(), static_cast<I_DiagramContainer*>(s_First));
+    QTest::mousePress(findButton(*s_Window, "<-"), Qt::LeftButton);
+    QCOMPARE(s_Window->getCurrentDiagram(), static_cast<I_DiagramContainer*>(s_Second));
+    QTest::mousePress(findButton(*s_Window, "<-"), Qt::LeftButton);
+    QCOMPARE(s_Window->getCurrentDiagram(), static_cast<I_DiagramContainer*>(s_First));
+
+    QTest::keyClick(s_Window, Qt::Key_Tab, Qt::ControlModifier);
+    QCOMPARE(s_Window->getCurrentDiagram(), static_cast<I_DiagramContainer*>(s_Second));
+}
+
+void TestMainWindow::switchDiagramKeys_data()
+{
+    QTest::addColumn<int>("key");
+    QTest::addColumn<bool>("isFirst");
+    QTest::newRow("F1") << int(Qt::Key_F1) << true;
+    // Limited to the last diagram
+    for( int i_key = Qt::Key_F2; i_key <= Qt::Key_F8; i_key++ )
+    {
+        QTest::addRow("F%d", i_key - Qt::Key_F1 + 1) << i_key << false;
+    }
+}
+void TestMainWindow::switchDiagramKeys()
+{
+    QFETCH(int, key);
+    QFETCH(bool, isFirst);
+    s_Window->switchToContext(isFirst ? 1U : 0U);
+
+    QTest::keyClick(s_Window, Qt::Key(key), Qt::AltModifier);
+
+    QCOMPARE(s_Window->getCurrentDiagram() == s_First, isFirst);
+}
+
+void TestMainWindow::toolKeys_data()
+{
+    QTest::addColumn<int>("key");
+    QTest::addColumn<int>("expected");
+    for( int i_tool = 0; i_tool < 8; i_tool++ )
+    {
+        // There are 7 tools
+        QTest::addRow("F%d", i_tool + 1) << Qt::Key_F1 + i_tool << qMin(i_tool, 6);
+    }
+}
+void TestMainWindow::toolKeys()
+{
+    QFETCH(int, key);
+    QFETCH(int, expected);
+    s_Window->switchToContext(1U);
+    s_Second->selectToolByID((0 == expected) ? 1U : 0U);
+
+    QTest::keyClick(s_Window, Qt::Key(key));
+
+    QCOMPARE(int(s_Second->getToolBox()->getCurrentToolID()), expected);
+}
+
+void TestMainWindow::saveNewFile()
+{
+    // The user has to choose the file
+    pressShortcut(QKeySequence::Save);
+    QVERIFY(nullptr != opened<SaveFileConfiguration>());
+    QCOMPARE(s_FileManager.m_saveCount, 0U);
+
+    s_Window->fileSelectedForSaving("diagram.memoto");
+    QVERIFY(nullptr == opened<SaveFileConfiguration>());
+    QCOMPARE(s_FileManager.m_saveCount, 1U);
+    QCOMPARE(s_FileManager.m_FileName, QString("diagram.memoto"));
+    QCOMPARE(s_Window->windowTitle(), QString("MeMoTo on diagram.memoto (First)"));
+}
+
+void TestMainWindow::saveKnownFile()
+{
+    s_FileManager.m_FileName = "diagram.memoto";
+    triggerMenu("Save");
+    pressShortcut(QKeySequence::Save);
+    QCOMPARE(s_FileManager.m_saveCount, 2U);
+    QVERIFY(nullptr == opened<SaveFileConfiguration>());
+}
+
+void TestMainWindow::saveAs()
+{
+    s_FileManager.m_FileName = "diagram.memoto";
+    triggerMenu("Save as");
+    QCOMPARE(s_FileManager.m_saveCount, 0U);
+    QVERIFY(nullptr != opened<SaveFileConfiguration>());
+}
+
+void TestMainWindow::cancelSave()
+{
+    triggerMenu("Save");
+    s_Window->fileSavingCanceled();
+    QVERIFY(nullptr == opened<SaveFileConfiguration>());
+    QCOMPARE(s_FileManager.m_saveCount, 0U);
+}
+
+void TestMainWindow::load()
+{
+    QTemporaryFile l_File;
+    QVERIFY(l_File.open());
+
+    QTest::keyClick(s_Window, Qt::Key_O, Qt::ControlModifier);
+    QVERIFY(nullptr != opened<LoadFileConfiguration>());
+    s_Window->fileLoadingCanceled();
+    QVERIFY(nullptr == opened<LoadFileConfiguration>());
+    QCOMPARE(s_FileManager.m_loadCount, 0U);
+
+    triggerMenu("Open");
+    s_Window->fileSelectedForLoading(l_File.fileName());
+    QVERIFY(nullptr == opened<LoadFileConfiguration>());
+    QCOMPARE(s_FileManager.m_loadCount, 1U);
+    QCOMPARE(s_FileManager.m_FileName, l_File.fileName());
+}
+
+void TestMainWindow::loadKnownFile()
+{
+    // Reloads it
+    s_FileManager.m_FileName = "diagram.memoto";
+    triggerMenu("Open");
+    QCOMPARE(s_FileManager.m_loadCount, 1U);
+    QVERIFY(nullptr == opened<LoadFileConfiguration>());
+}
+
+void TestMainWindow::loadNew()
+{
+    s_FileManager.m_FileName = "diagram.memoto";
+    triggerMenu("Open new");
+    QVERIFY(nullptr != opened<LoadFileConfiguration>());
+    ConfigWidget::close();
+
+    QTest::keyClick(s_Window, Qt::Key_O, Qt::ControlModifier | Qt::ShiftModifier);
+    QVERIFY(nullptr != opened<LoadFileConfiguration>());
+    QCOMPARE(s_FileManager.m_loadCount, 0U);
+}
+
+void TestMainWindow::loadMissingFile()
+{
+    s_Window->fileSelectedForLoading("missing.memoto");
+    QCOMPARE(s_FileManager.m_loadCount, 0U);
+    QCOMPARE(s_FileManager.m_FileName, QString());
+}
+
+void TestMainWindow::newInstance()
+{
+    triggerMenu("New");
+    pressShortcut(QKeySequence::New);
+    QCOMPARE(InstanceLauncher_count, 2U);
+    QVERIFY(InstanceLauncher_lastArguments.isEmpty());
+}
+
+static int count()
+{
+    // Some may be pasted into others
+    return s_First->getAllSelectables(true).count();
+}
+// Adds a state
+static void addState(const QPoint& p_Pos)
+{
+    s_First->selectToolByID(1U);
+    s_First->getToolBox()->useTool(p_Pos, Qt::LeftButton);
+}
+
+void TestMainWindow::copyPasteDelete()
+{
+    addState(QPoint(1000, 1000));
+    s_First->getAllSelectables()[0]->select();
+
+    triggerMenu("Copy");
+    triggerMenu("Paste");
+    QCOMPARE(count(), 2);
+    pressShortcut(QKeySequence::Copy);
+    pressShortcut(QKeySequence::Paste);
+    QCOMPARE(count(), 3);
+
+    s_First->unselectAll();
+    s_First->getAllSelectables()[0]->select();
+    QTest::keyClick(s_Window, Qt::Key_Delete);
+    QCOMPARE(count(), 2);
+}
+
+void TestMainWindow::undoRedo()
+{
+    addState(QPoint(1000, 1000));
+    addState(QPoint(3000, 1000));
+
+    triggerMenu("Undo");
+    QCOMPARE(count(), 1);
+    triggerMenu("Redo");
+    QCOMPARE(count(), 2);
+    pressShortcut(QKeySequence::Undo);
+    QCOMPARE(count(), 1);
+    pressShortcut(QKeySequence::Redo);
+    QCOMPARE(count(), 2);
+}
+
+void TestMainWindow::redoNothing()
+{
+    addState(QPoint(1000, 1000));
+
+    triggerMenu("Redo");
+
+    QEXPECT_FAIL("", "The diagram is cleared, but there is nothing to redo: everything is lost", Continue);
+    QCOMPARE(count(), 1);
+}
+
+void TestMainWindow::find()
+{
+    addState(QPoint(1000, 1000));
+    triggerMenu("Find");
+    QVERIFY(nullptr != opened<FindConfiguration>());
+    ConfigWidget::close();
+    pressShortcut(QKeySequence::Find);
+    QVERIFY(nullptr != opened<FindConfiguration>());
+}
+
+void TestMainWindow::share()
+{
+    triggerMenu("Share");
+    QVERIFY(nullptr != opened<SharingConfiguration>());
+    ConfigWidget::close();
+    QTest::keyClick(s_Window, Qt::Key_Space, Qt::ControlModifier);
+    QVERIFY(nullptr != opened<SharingConfiguration>());
+}
+
+void TestMainWindow::escape()
+{
+    addState(QPoint(1000, 1000));
+    s_First->getAllSelectables()[0]->select();
+    QTest::keyClick(s_Window, Qt::Key_Escape);
+    QVERIFY(!s_First->getAllSelectables()[0]->isSelected());
+}
+
+void TestMainWindow::closeWithoutChanges()
+{
+    QCloseEvent l_Event;
+    s_Window->closeEvent(&l_Event);
+    QVERIFY(l_Event.isAccepted());
+    QVERIFY(nullptr == opened<QWidget>());
+}
+
+void TestMainWindow::closeWithChanges()
+{
+    s_FileManager.m_hasChanges = true;
+    QCloseEvent l_Event;
+    s_Window->closeEvent(&l_Event);
+    QVERIFY(!l_Event.isAccepted());
+    CloseWithoutSavingConfiguration* l_Config = opened<CloseWithoutSavingConfiguration>();
+    QVERIFY(nullptr != l_Config);
+
+    l_Config->closeAnywayPressed();
+    QCOMPARE(s_Listener.m_closeCount, 1U);
+
+    // Always asks for the file
+    s_FileManager.m_FileName = "diagram.memoto";
+    l_Config->savePressed();
+    QVERIFY(nullptr != opened<SaveFileConfiguration>());
+    QCOMPARE(s_Listener.m_closeCount, 1U);
+}
+
+// Drags then drops a file into the window
+static bool dropFile(const QString& p_Path)
+{
+    QMimeData l_Data;
+    l_Data.setUrls(QList<QUrl>() << QUrl::fromLocalFile(p_Path));
+    const QLabel* l_DropLabel = nullptr;
+    for( const QLabel* i_label: s_Window->findChildren<QLabel*>() )
+    {
+        l_DropLabel = i_label->text().startsWith("Drop file here") ? i_label : l_DropLabel;
+    }
+
+    QDragEnterEvent l_Enter(QPoint(10, 10), Qt::CopyAction, &l_Data, Qt::LeftButton, Qt::NoModifier);
+    s_Window->dragEnterEvent(&l_Enter);
+    const bool l_isDisplayed = l_Enter.isAccepted() && l_DropLabel->isVisible();
+
+    QDragMoveEvent l_Move(QPoint(20, 20), Qt::CopyAction, &l_Data, Qt::LeftButton, Qt::NoModifier);
+    s_Window->dragMoveEnent(&l_Move);
+
+    QDropEvent l_Drop(QPointF(20, 20), Qt::CopyAction, &l_Data, Qt::LeftButton, Qt::NoModifier);
+    s_Window->dropEvent(&l_Drop);
+    return l_isDisplayed && l_Move.isAccepted() && l_Drop.isAccepted() && !l_DropLabel->isVisible();
+}
+
+void TestMainWindow::drop()
+{
+    // Shall stay before any test using the Control key, see dropAfterControl
+    QVERIFY(dropFile("/tmp/diagram.memoto"));
+    QCOMPARE(InstanceLauncher_count, 1U);
+    QCOMPARE(InstanceLauncher_lastArguments, QStringList("/tmp/diagram.memoto"));
+    QCOMPARE(s_FileManager.m_loadCount, 0U);
+}
+
+void TestMainWindow::dropWithControl()
+{
+    QTemporaryFile l_File;
+    QVERIFY(l_File.open());
+
+    QTest::keyPress(s_Window, Qt::Key_Control);
+    QVERIFY(dropFile(l_File.fileName()));
+    QTest::keyRelease(s_Window, Qt::Key_Control);
+
+    QCOMPARE(InstanceLauncher_count, 0U);
+    QCOMPARE(s_FileManager.m_loadCount, 1U);
+    QCOMPARE(s_FileManager.m_FileName, l_File.fileName());
+}
+
+void TestMainWindow::dropAfterControl()
+{
+    QTemporaryFile l_File;
+    QVERIFY(l_File.open());
+
+    QTest::keyClick(s_Window, Qt::Key_Control);
+    QVERIFY(dropFile(l_File.fileName()));
+
+    QEXPECT_FAIL("", "Control is never seen as released: the file replaces the current diagrams", Continue);
+    QCOMPARE(s_FileManager.m_loadCount, 0U);
+}
+
+void TestMainWindow::dragLeave()
+{
+    s_Window->displayDropView();
+    QDragLeaveEvent l_Event;
+    s_Window->dragLeaveEvent(&l_Event);
+    QVERIFY(s_First->getView()->isVisible());
+}

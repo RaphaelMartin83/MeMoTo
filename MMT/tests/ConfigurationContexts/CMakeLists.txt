@@ -1,0 +1,1 @@
+memoto_add_tests(ConfigurationContexts)

@@ -1,0 +1,34 @@
+#include <QObject>
+#include <QTest>
+
+class TestI_DiagramContainer: public QObject
+{
+    Q_OBJECT
+private slots:
+    void init();
+    void tools();
+    void mouse();
+    void content();
+    void deleteSelected_data();
+    void deleteSelected();
+    void deleteSeveral_data();
+    void deleteSeveral();
+    void deleteConnections();
+    void deleteContainerConnections();
+    void escape();
+    void copyPaste();
+    void copyPasteContainer();
+    void pasteInvalid_data();
+    void pasteInvalid();
+    void json();
+    void jsonContainer();
+    void undoRedo();
+    void print();
+    void view();
+    void findOpensConfiguration();
+    void findData();
+    void focusOnItem_data();
+    void focusOnItem();
+    void focusAnywhere();
+    void clear();
+};

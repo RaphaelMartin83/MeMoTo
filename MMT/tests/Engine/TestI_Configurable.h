@@ -20,11 +20,20 @@ public:
     }
 };
 
+class FakeConfigurationContent: public I_ConfigurationContent
+{
+public:
+    virtual void setFocusOnFirstZone() {}
+    virtual void OKPressed() {}
+};
+
 class TestI_Configurable: public QObject
 {
     Q_OBJECT
 private slots:
     void destructor();
+    void configIsCreatedOnce();
+    void closeConfiguration();
 
 public:
 

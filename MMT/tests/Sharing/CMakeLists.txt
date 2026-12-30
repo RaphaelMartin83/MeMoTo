@@ -1,0 +1,1 @@
+memoto_add_tests(Sharing WITH_PRODUCT TestSharingManager)
