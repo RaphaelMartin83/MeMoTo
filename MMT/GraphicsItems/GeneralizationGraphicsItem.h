@@ -30,6 +30,8 @@ public:
     void reroute();
 
     // I_Serializable overloads
+    QJsonObject toJson() const;
+    void fromJson(const QJsonObject& p_Json);
     QString getSerializableName() const;
 
     // I_Selectable overloads

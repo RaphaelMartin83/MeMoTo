@@ -29,6 +29,12 @@ QWidget& ConfigWidget::getInstance()
         m_Me->setLayout(m_Layout);
         m_Me->setVisible(false);
 
+        if( nullptr == m_ContentsStack )
+        {
+            // Has been removed by deleteInstance
+            m_ContentsStack = new QList<I_ConfigurationContent*>();
+        }
+
         m_isInit = true;
     }
     return *m_Me;
@@ -45,6 +51,9 @@ void ConfigWidget::deleteInstance()
         delete m_Layout;
         m_Layout = nullptr;
 
+        // Belongs to the window which displays it
+        m_Me = nullptr;
+
         m_isInit = false;
     }
 }
@@ -55,7 +64,7 @@ void ConfigWidget::open(I_ConfigurationContent* p_Widget)
     Q_ASSERT(nullptr != p_Widget);
     Q_ASSERT(nullptr != m_ContentsStack);
 
-    if( m_Layout->widget() != p_Widget )
+    if( m_ContentsStack->isEmpty() || (m_ContentsStack->last() != p_Widget) )
     {
         if( 0 != m_ContentsStack->count() )
         {
@@ -101,7 +110,12 @@ void ConfigWidget::hideTopWidget()
 
 void ConfigWidget::close()
 {
-    Q_ASSERT(nullptr != m_ContentsStack);
+    if( nullptr == m_ContentsStack )
+    {
+        // Instance has been deleted, nothing can be opened
+        return;
+    }
+
     if( 0 != m_ContentsStack->count() )
     {
         ConfigWidget::hideTopWidget();

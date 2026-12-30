@@ -23,6 +23,8 @@ private slots:
     void json();
     void jsonContainer();
     void undoRedo();
+    void connectorWithoutEnds();
+    void deleteSeveralChildren();
     void print();
     void view();
     void findOpensConfiguration();

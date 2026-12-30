@@ -36,5 +36,7 @@ private slots:
     void closeWithChanges();
     void dropWithControl();
     void dropAfterControl();
+    void dropAnythingElse_data();
+    void dropAnythingElse();
     void dragLeave();
 };

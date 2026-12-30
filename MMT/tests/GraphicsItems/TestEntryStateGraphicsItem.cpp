@@ -81,8 +81,10 @@ void TestEntryStateGraphicsItem::resize()
     QCOMPARE(l_Item.getCollisionRectangle(), QRect(900, 900, 200, 200));
     QCOMPARE(selectedHandles(l_Item), 1);
 
-    // Not smaller than the default size
+    // Not smaller than the default size, even beyond the opposite side
     l_Item.move(QPoint(1000, 1000));
+    QCOMPARE(l_Item.getCollisionRectangle(), QRect(960, 960, 80, 80));
+    l_Item.move(2*QPoint(1000, 1000) - moveTo);
     QCOMPARE(l_Item.getCollisionRectangle(), QRect(960, 960, 80, 80));
 }
 

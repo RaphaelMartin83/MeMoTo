@@ -45,12 +45,15 @@ int MeMoToApplication::exec()
     createDiagrams();
     loadFileIfNeeded();
 
-    // Each one of these methods will exit with their own error code
-    runPNGDumpIfAsked();
-    runAsServerIfAsked();
-    runAsGUI();
-
-    return 0;
+    if( "" != MeMoToApplication::getPNGToCreate() )
+    {
+        return runPNGDump();
+    }
+    if( isServer() )
+    {
+        return runAsServer();
+    }
+    return runAsGUI();
 }
 
 QString MeMoToApplication::FileExtension()
@@ -266,7 +269,7 @@ void MeMoToApplication::createAndHandleArguments()
     QCommandLineOption l_ServerInterfaceOption("interface",
                                                "Mandatory if server is selected, will listen on the given IP address",
                                                "The IP address to listen to",
-                                               "IPAddress");
+                                               "");
     l_Parser.addOption(l_ServerInterfaceOption);
 
     QCommandLineOption l_ServerPortOption("port",
@@ -308,8 +311,7 @@ void MeMoToApplication::createAndHandleArguments()
         if( "" == sm_ServerIP )
         {
             qCritical("\nWhen activating server or client option, an interface IP address is needed");
-            l_Parser.showHelp();
-            exit(-1);
+            l_Parser.showHelp(EXIT_FAILURE);
         }
     }
 
@@ -320,8 +322,7 @@ void MeMoToApplication::createAndHandleArguments()
         if(!l_isPeriodOK)
         {
             qCritical("Bad period given");
-            l_Parser.showHelp();
-            exit(-1);
+            l_Parser.showHelp(EXIT_FAILURE);
         }
     }
 }
@@ -360,13 +361,8 @@ void MeMoToApplication::autoConnectIfAsked()
     SharingManager::getInstance().sharingHostSelected(sm_ServerIP, sm_ServerPort);
 }
 
-void MeMoToApplication::runAsServerIfAsked()
+int MeMoToApplication::runAsServer()
 {
-    if( !isServer() )
-    {
-        return;
-    }
-
     // Run the server mode
     QString l_debugString("Will start server at " + QString(sm_ServerIP) + " on server port " + QString::number(sm_ServerPort));
     qDebug() << l_debugString;
@@ -378,10 +374,10 @@ void MeMoToApplication::runAsServerIfAsked()
         sm_Timer->start(sm_Period);
     }
 
-    exit(QApplication::exec());
+    return QApplication::exec();
 }
 
-void MeMoToApplication::runAsGUI()
+int MeMoToApplication::runAsGUI()
 {
     // Fusion style is system style sensitive (dark or light)
     QApplication::setStyle("Fusion");
@@ -398,18 +394,13 @@ void MeMoToApplication::runAsGUI()
     // Regular run
     sm_MW->show();
 
-    exit(QApplication::exec());
+    return QApplication::exec();
 }
 
-void MeMoToApplication::runPNGDumpIfAsked()
+int MeMoToApplication::runPNGDump()
 {
-    if( "" == MeMoToApplication::getPNGToCreate() )
-    {
-        return;
-    }
-
     // Need to generate PNG file
-    exit(sm_Diagrams.at(getDefaultDiagramID())->printPressed(MeMoToApplication::getPNGToCreate()));
+    return sm_Diagrams.at(getDefaultDiagramID())->printPressed(MeMoToApplication::getPNGToCreate());
 }
 
 void MeMoToApplication::createDiagrams()

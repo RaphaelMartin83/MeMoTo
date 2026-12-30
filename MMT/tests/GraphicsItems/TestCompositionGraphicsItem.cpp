@@ -39,7 +39,6 @@ void TestCompositionGraphicsItem::attributesLabel()
     QCOMPARE(label(f.m_Connector), QString("m_First, ..."));
 
     f.m_Connector->setAttributeNames(QList<QString>());
-    QEXPECT_FAIL("", "Label is not updated when there is no attribute left", Continue);
     QCOMPARE(label(f.m_Connector), QString());
 }
 

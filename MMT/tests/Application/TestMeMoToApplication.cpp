@@ -247,8 +247,8 @@ void TestMeMoToApplication::outputSvg()
     QFile l_File(s_Dir->filePath(output));
     QCOMPARE(l_File.open(QIODevice::ReadOnly), success);
     QCOMPARE(l_File.isOpen() && l_File.readAll().contains("Running"), success);
-    QEXPECT_FAIL("", "The window opens after the export, instead of leaving", Continue);
     QVERIFY(s_StillRunning != l_exitCode);
+    QCOMPARE(0 == l_exitCode, success);
 }
 
 void TestMeMoToApplication::server_data()
@@ -271,8 +271,7 @@ void TestMeMoToApplication::server()
 void TestMeMoToApplication::serverWithoutInterface()
 {
     QByteArray l_Output;
-    run(QStringList("--server"), &l_Output);
-    QEXPECT_FAIL("", "Default value of the option is not empty: the server starts without listening", Continue);
+    QVERIFY(0 != run(QStringList("--server"), &l_Output));
     QVERIFY(l_Output.contains("an interface IP address is needed"));
 }
 
@@ -283,7 +282,6 @@ void TestMeMoToApplication::badPeriod()
 
     QVERIFY(l_Output.contains("Bad period given"));
     QVERIFY(l_Output.contains("Usage:"));
-    QEXPECT_FAIL("", "showHelp leaves with a success code", Continue);
     QVERIFY(0 != l_exitCode);
 }
 

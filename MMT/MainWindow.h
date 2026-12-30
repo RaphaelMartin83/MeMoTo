@@ -32,10 +32,10 @@ public:
     MainWindow(const char* argv, QWidget *parent = nullptr);
     ~MainWindow();
 
-    void dragMoveEnent(QDragMoveEvent* event);
-    void dragEnterEvent(QDragEnterEvent* event);
-    void dragLeaveEvent(QDragLeaveEvent* event);
-    void dropEvent(QDropEvent* event);
+    void dragMoveEvent(QDragMoveEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragLeaveEvent(QDragLeaveEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
 
     void show();
     void updateTitle();
@@ -87,11 +87,15 @@ private slots:
     void printMenuClicked();
 
 public slots:
-    void closeEvent(QCloseEvent* p_event);
+    void closeEvent(QCloseEvent* p_event) override;
 
 private:
-    void keyPressEvent(QKeyEvent* p_Event);
-    void keyReleasedEvent(QKeyEvent* p_Event);
+    // Path of the diagram file being dragged, empty if it is anything else
+    static QString getDraggedFile(const QMimeData* p_Data);
+
+    void keyPressEvent(QKeyEvent* p_Event) override;
+    void keyReleaseEvent(QKeyEvent* p_Event) override;
+    void changeEvent(QEvent* p_Event) override;
     void savePressed(bool p_alwaysOpen=false);
     void loadPressed(bool p_alwaysOpen=false);
 

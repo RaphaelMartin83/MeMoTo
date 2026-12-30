@@ -66,7 +66,7 @@ private:
     QPushButton* m_CancelButton;
 
     // The listener
-    I_FindConfigurationListener* m_Listener;
+    I_FindConfigurationListener* m_Listener = nullptr;
 };
 
 #endif // FINDCONFIGURATION_H

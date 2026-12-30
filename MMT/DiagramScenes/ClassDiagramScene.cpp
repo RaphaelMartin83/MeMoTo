@@ -12,11 +12,8 @@ ClassDiagramScene::ClassDiagramScene():
 // I_DiagramContainer
 I_ToolBox* ClassDiagramScene::getToolBox()
 {
-    static bool ls_isToolBoxCreated = false;
-
-    if( false == ls_isToolBoxCreated )
+    if( nullptr == m_ToolBox )
     {
-        ls_isToolBoxCreated = true;
         m_ToolBox = new ClassToolBoxScene();
         m_ToolBox->registerToolBoxListener(this);
     }

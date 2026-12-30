@@ -61,9 +61,10 @@ private:
     void loadFileIfNeeded();
     static void focusItemIfAsked();
     static void autoConnectIfAsked();
-    static void runAsServerIfAsked();
-    void runAsGUI();
-    static void runPNGDumpIfAsked();
+    // All return the exit code of the application
+    static int runAsServer();
+    int runAsGUI();
+    static int runPNGDump();
     void createDiagrams();
     void initWindow();
 

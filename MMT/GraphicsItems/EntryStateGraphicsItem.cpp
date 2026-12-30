@@ -212,38 +212,22 @@ void EntryStateGraphicsItem::resizeTo(QPoint p_Pos)
     case eConnectionDirection_Left:
     {
         // Modifies size and position
-        this->setDiameter(2*(this->getPos().x() - p_Pos.x()));
-        if( m_Diameter < DEFAULT_ENTRY_STATE_DIAMETER )
-        {
-            m_Diameter = DEFAULT_ENTRY_STATE_DIAMETER;
-        }
+        this->setDiameter(qMax(static_cast<int>(DEFAULT_ENTRY_STATE_DIAMETER), 2*(this->getPos().x() - p_Pos.x())));
         break;
     }
     case eConnectionDirection_Right:
     {
-        this->setDiameter(2*(p_Pos.x() - this->getPos().x()));
-        if( m_Diameter < DEFAULT_ENTRY_STATE_DIAMETER )
-        {
-            m_Diameter = DEFAULT_ENTRY_STATE_DIAMETER;
-        }
+        this->setDiameter(qMax(static_cast<int>(DEFAULT_ENTRY_STATE_DIAMETER), 2*(p_Pos.x() - this->getPos().x())));
         break;
     }
     case eConnectionDirection_Top:
     {
-        this->setDiameter(2*(this->getPos().y() - p_Pos.y()));
-        if( m_Diameter < DEFAULT_ENTRY_STATE_DIAMETER )
-        {
-            m_Diameter = DEFAULT_ENTRY_STATE_DIAMETER;
-        }
+        this->setDiameter(qMax(static_cast<int>(DEFAULT_ENTRY_STATE_DIAMETER), 2*(this->getPos().y() - p_Pos.y())));
         break;
     }
     case eConnectionDirection_Bottom:
     {
-        this->setDiameter(2*(p_Pos.y() - this->getPos().y()));
-        if( m_Diameter < DEFAULT_ENTRY_STATE_DIAMETER )
-        {
-            m_Diameter = DEFAULT_ENTRY_STATE_DIAMETER;
-        }
+        this->setDiameter(qMax(static_cast<int>(DEFAULT_ENTRY_STATE_DIAMETER), 2*(p_Pos.y() - this->getPos().y())));
         break;
     }
     case eConnectionDirection_TopLeft:

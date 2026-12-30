@@ -101,9 +101,9 @@ private:
 
     // Selection mecanisms
     bool m_isFullySelected = false;
-    eConnectDirection m_SelectedHandlesDirection;
-    HandleGraphicsItem* m_SelectedHandleForConnectionFrom;
-    HandleGraphicsItem* m_SelectedHandleForConnectionTo;
+    eConnectDirection m_SelectedHandlesDirection = eConnectionDirection_None;
+    HandleGraphicsItem* m_SelectedHandleForConnectionFrom = nullptr;
+    HandleGraphicsItem* m_SelectedHandleForConnectionTo = nullptr;
 };
 
 #endif // I_SQUARISHGRAPHICSITEM_H

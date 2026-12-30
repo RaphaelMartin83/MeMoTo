@@ -27,6 +27,11 @@ InitialStateGraphicsItem::InitialStateGraphicsItem(const QPoint& p_Pos):
 
 InitialStateGraphicsItem::InitialStateGraphicsItem(const QJsonObject& p_JsonObject):
     I_Connectable(p_JsonObject)
+  , m_isFullySelected(false)
+  , m_SelectedHandlesDirection(eConnectionDirection_None)
+  , m_Handles()
+  , m_SelectedHandleForConnectionFrom(nullptr)
+  , m_SelectedHandleForConnectionTo(nullptr)
 {
     this->setDiameter(p_JsonObject.find("Diameter")->toInt());
     m_Circle = new QGraphicsEllipseItem();
@@ -209,38 +214,22 @@ void InitialStateGraphicsItem::resizeTo(QPoint p_Pos)
     case eConnectionDirection_Left:
     {
         // Modifies size and position
-        this->setDiameter(2*(this->getPos().x() - p_Pos.x()));
-        if( m_Diameter < DEFAULT_INIT_STATE_DIAMETER )
-        {
-            this->setDiameter(DEFAULT_INIT_STATE_DIAMETER);
-        }
+        this->setDiameter(qMax(static_cast<int>(DEFAULT_INIT_STATE_DIAMETER), 2*(this->getPos().x() - p_Pos.x())));
         break;
     }
     case eConnectionDirection_Right:
     {
-        this->setDiameter(2*(p_Pos.x() - this->getPos().x()));
-        if( m_Diameter < DEFAULT_INIT_STATE_DIAMETER )
-        {
-            this->setDiameter(DEFAULT_INIT_STATE_DIAMETER);
-        }
+        this->setDiameter(qMax(static_cast<int>(DEFAULT_INIT_STATE_DIAMETER), 2*(p_Pos.x() - this->getPos().x())));
         break;
     }
     case eConnectionDirection_Top:
     {
-        this->setDiameter(2*(this->getPos().y() - p_Pos.y()));
-        if( m_Diameter < DEFAULT_INIT_STATE_DIAMETER )
-        {
-            this->setDiameter(DEFAULT_INIT_STATE_DIAMETER);
-        }
+        this->setDiameter(qMax(static_cast<int>(DEFAULT_INIT_STATE_DIAMETER), 2*(this->getPos().y() - p_Pos.y())));
         break;
     }
     case eConnectionDirection_Bottom:
     {
-        this->setDiameter(2*(p_Pos.y() - this->getPos().y()));
-        if( m_Diameter < DEFAULT_INIT_STATE_DIAMETER )
-        {
-            this->setDiameter(DEFAULT_INIT_STATE_DIAMETER);
-        }
+        this->setDiameter(qMax(static_cast<int>(DEFAULT_INIT_STATE_DIAMETER), 2*(p_Pos.y() - this->getPos().y())));
         break;
     }
     case eConnectionDirection_TopLeft:

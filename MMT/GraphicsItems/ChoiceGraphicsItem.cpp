@@ -154,38 +154,22 @@ void ChoiceGraphicsItem::resizeTo(QPoint p_Pos)
     case eConnectionDirection_Left:
     {
         // Modifies size and position
-        m_Width = 2*(this->getPos().x() - p_Pos.x());
-        if( m_Width < DEFAULT_CHOICE_WIDTH )
-        {
-            m_Width = DEFAULT_CHOICE_WIDTH;
-        }
+        m_Width = qMax(static_cast<int>(DEFAULT_CHOICE_WIDTH), 2*(this->getPos().x() - p_Pos.x()));
         break;
     }
     case eConnectionDirection_Right:
     {
-        m_Width = 2*(p_Pos.x() - this->getPos().x());
-        if( m_Width < DEFAULT_CHOICE_WIDTH )
-        {
-            m_Width = DEFAULT_CHOICE_WIDTH;
-        }
+        m_Width = qMax(static_cast<int>(DEFAULT_CHOICE_WIDTH), 2*(p_Pos.x() - this->getPos().x()));
         break;
     }
     case eConnectionDirection_Top:
     {
-        m_Height = 2*(this->getPos().y() - p_Pos.y());
-        if( m_Height < DEFALUT_CHOICE_HEIGHT )
-        {
-            m_Height = DEFALUT_CHOICE_HEIGHT;
-        }
+        m_Height = qMax(static_cast<int>(DEFALUT_CHOICE_HEIGHT), 2*(this->getPos().y() - p_Pos.y()));
         break;
     }
     case eConnectionDirection_Bottom:
     {
-        m_Height = 2*(p_Pos.y() - this->getPos().y());
-        if( m_Height < DEFALUT_CHOICE_HEIGHT )
-        {
-            m_Height = DEFALUT_CHOICE_HEIGHT;
-        }
+        m_Height = qMax(static_cast<int>(DEFALUT_CHOICE_HEIGHT), 2*(p_Pos.y() - this->getPos().y()));
         break;
     }
     case eConnectionDirection_TopLeft:

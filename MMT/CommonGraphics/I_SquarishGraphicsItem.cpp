@@ -11,6 +11,8 @@
 static const unsigned short DEFAULT_HANDLES_DIAMETER = 8U;
 static const unsigned short MIN_DIST_BETWEEN_HANDLES = 5U;
 static const unsigned short SQUARE_CORNERS_SELECTION_THICKNESS = 30U;
+// Smallest size reachable with the mouse: something shall be left between both selection corners
+static const int SQUARE_MIN_SIZE = 80;
 static const unsigned short SQUARE_TEXT_LABELS_HEIGHT = 15U;
 static const unsigned short SQUARE_CLEARANCE = static_cast<unsigned short>(GridReferential::getGridDistance(100U));
 
@@ -595,51 +597,52 @@ void I_SquarishGraphicsItem::resizeTo(const QPoint& p_Pos)
     l_BotRightPos.setY(this->getPos().y() + (m_Height/2));
 
     // Depending on the direction of the selected handle, resize in different directions
+    // A side cannot go beyond the opposite one
     switch(m_SelectedHandlesDirection)
     {
     case eConnectionDirection_Left:
     {
         // Modifies size and position
-        l_TopLeftPos.setX(p_Pos.x());
+        l_TopLeftPos.setX(qMin(p_Pos.x(), l_BotRightPos.x() - SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_Right:
     {
-        l_BotRightPos.setX(p_Pos.x());
+        l_BotRightPos.setX(qMax(p_Pos.x(), l_TopLeftPos.x() + SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_Top:
     {
-        l_TopLeftPos.setY(p_Pos.y());
+        l_TopLeftPos.setY(qMin(p_Pos.y(), l_BotRightPos.y() - SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_Bottom:
     {
-        l_BotRightPos.setY(p_Pos.y());
+        l_BotRightPos.setY(qMax(p_Pos.y(), l_TopLeftPos.y() + SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_TopLeft:
     {
-        l_TopLeftPos.setX(p_Pos.x());
-        l_TopLeftPos.setY(p_Pos.y());
+        l_TopLeftPos.setX(qMin(p_Pos.x(), l_BotRightPos.x() - SQUARE_MIN_SIZE));
+        l_TopLeftPos.setY(qMin(p_Pos.y(), l_BotRightPos.y() - SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_TopRight:
     {
-        l_TopLeftPos.setY(p_Pos.y());
-        l_BotRightPos.setX(p_Pos.x());
+        l_TopLeftPos.setY(qMin(p_Pos.y(), l_BotRightPos.y() - SQUARE_MIN_SIZE));
+        l_BotRightPos.setX(qMax(p_Pos.x(), l_TopLeftPos.x() + SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_BotLeft:
     {
-        l_BotRightPos.setY(p_Pos.y());
-        l_TopLeftPos.setX(p_Pos.x());
+        l_BotRightPos.setY(qMax(p_Pos.y(), l_TopLeftPos.y() + SQUARE_MIN_SIZE));
+        l_TopLeftPos.setX(qMin(p_Pos.x(), l_BotRightPos.x() - SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_BotRight:
     {
-        l_BotRightPos.setX(p_Pos.x());
-        l_BotRightPos.setY(p_Pos.y());
+        l_BotRightPos.setX(qMax(p_Pos.x(), l_TopLeftPos.x() + SQUARE_MIN_SIZE));
+        l_BotRightPos.setY(qMax(p_Pos.y(), l_TopLeftPos.y() + SQUARE_MIN_SIZE));
         break;
     }
     default:
@@ -658,27 +661,17 @@ void I_SquarishGraphicsItem::resizeTo(const QPoint& p_Pos)
 
 void I_SquarishGraphicsItem::resizeToContain(QRect p_Rect)
 {
-    QPoint l_Pos = this->getPos();
-    l_Pos.setX(l_Pos.x() - (m_Width/2));
-    l_Pos.setY(l_Pos.y() - (m_Height/2));
+    const QRect l_Before = this->getCollisionRectangle();
+    // Only grows, and only on the sides which need it
+    const QRect l_After = l_Before.united(p_Rect.adjusted(-SQUARE_CLEARANCE, -SQUARE_CLEARANCE,
+                                                          SQUARE_CLEARANCE, SQUARE_CLEARANCE));
 
-    if( l_Pos.x() > (p_Rect.left() - SQUARE_CLEARANCE) )
+    if( l_After != l_Before )
     {
-        this->setWidth(m_Width + (l_Pos.x() - p_Rect.left() + SQUARE_CLEARANCE));
-        l_Pos.setX(p_Rect.left() - SQUARE_CLEARANCE);
-    }
-    if( l_Pos.y() > (p_Rect.top() - SQUARE_CLEARANCE) )
-    {
-        this->setWidth(m_Height + (l_Pos.y() - p_Rect.top() + SQUARE_CLEARANCE));
-        l_Pos.setY(p_Rect.top() - SQUARE_CLEARANCE);
-    }
-    if( (l_Pos.x() + m_Width) < (p_Rect.right() + SQUARE_CLEARANCE) )
-    {
-        this->setWidth(p_Rect.right() + SQUARE_CLEARANCE - l_Pos.x());
-    }
-    if( (l_Pos.y() + m_Height) < (p_Rect.bottom() + SQUARE_CLEARANCE) )
-    {
-        this->setHeight(p_Rect.bottom() + SQUARE_CLEARANCE - l_Pos.y());
+        this->setWidth(l_After.width());
+        this->setHeight(l_After.height());
+        // The content is already at the right place
+        this->setPosWithoutChildren(QPoint(l_After.left() + (m_Width/2), l_After.top() + (m_Height/2)));
     }
 
     this->refreshDisplay();
@@ -686,34 +679,18 @@ void I_SquarishGraphicsItem::resizeToContain(QRect p_Rect)
 
 void I_SquarishGraphicsItem::resizeToFitContent()
 {
-    unsigned int l_minX = 0U;
-    unsigned int l_minY = 0U;
-    unsigned int l_maxX = 0U;
-    unsigned int l_maxY = 0U;
+    QRect l_Content;
 
     QList<I_Selectable*> l_Selectables = this->getAllSelectables();
     for( unsigned int i_sel = 0U; i_sel < l_Selectables.count(); i_sel++ )
     {
-        QRect l_BoundingRect = l_Selectables[i_sel]->getCollisionRectangle();
-        if((l_minX > l_BoundingRect.left()) || (0U == i_sel))
-        {
-            l_minX = l_BoundingRect.left();
-        }
-        if((l_minY > l_BoundingRect.top()) || (0U == i_sel))
-        {
-            l_minY = l_BoundingRect.top();
-        }
-        if((l_maxX < l_BoundingRect.right()) || (0U == i_sel))
-        {
-            l_maxX = l_BoundingRect.right();
-        }
-        if((l_maxY < l_BoundingRect.bottom()) || (0U == i_sel))
-        {
-            l_maxY = l_BoundingRect.bottom();
-        }
+        l_Content = l_Content.united(l_Selectables[i_sel]->getCollisionRectangle());
     }
 
-    resizeToContain(QRect(l_minX, l_minY, l_maxX - l_minX, l_maxY - l_minY));
+    if( !l_Content.isNull() )
+    {
+        this->resizeToContain(l_Content);
+    }
 }
 
 QJsonObject I_SquarishGraphicsItem::toJson() const

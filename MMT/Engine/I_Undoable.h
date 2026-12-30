@@ -49,6 +49,7 @@ public:
             {
                 m_StackPtr--;
             }
+            this->clearAll();
             this->fromJson(m_UndoStack[m_StackPtr]);
         }
     }
@@ -61,6 +62,7 @@ public:
             {
                 m_StackPtr = 0U;
             }
+            this->clearAll();
             this->fromJson(m_UndoStack[m_StackPtr]);
         }
     }

@@ -15,6 +15,13 @@ GraphicsBezierCurve::GraphicsBezierCurve(
 
 QPainterPath GraphicsBezierCurve::shape() const
 {
+    // The line itself, not the area between the curve and its ends
+    QPainterPathStroker l_Stroker(m_Pen);
+    return l_Stroker.createStroke(this->curve());
+}
+
+QPainterPath GraphicsBezierCurve::curve() const
+{
     QPainterPath l_Ret;
 
     l_Ret.moveTo(m_Points.first());
@@ -51,15 +58,15 @@ void GraphicsBezierCurve::paint(QPainter* painter, const QStyleOptionGraphicsIte
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(m_Pen); // curve pen
 
-    painter->drawPath(this->shape());
+    painter->drawPath(this->curve());
 }
 
 QRectF GraphicsBezierCurve::boundingRect() const
 {
-    unsigned int l_xMin = m_Points[0].x();
-    unsigned int l_xMax = m_Points[0].x();
-    unsigned int l_yMin = m_Points[0].y();
-    unsigned int l_yMax = m_Points[0].y();
+    int l_xMin = m_Points[0].x();
+    int l_xMax = m_Points[0].x();
+    int l_yMin = m_Points[0].y();
+    int l_yMax = m_Points[0].y();
 
     for(unsigned short i_pts = 1U; i_pts < m_Points.count(); i_pts++ )
     {

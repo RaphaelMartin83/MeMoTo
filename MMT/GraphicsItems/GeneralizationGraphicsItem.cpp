@@ -41,6 +41,8 @@ GeneralizationGraphicsItem::GeneralizationGraphicsItem(const QJsonObject& p_Json
     GraphicConnector(p_JsonObject, p_Container)
   , m_Arrow()
 {
+    this->setCurved(p_JsonObject["RouteType"].toString() == "Curved");
+
     this->setStartReduction(generalizationStartReduction);
     GeneralizationGraphicsItem::refreshDisplay();
 }
@@ -57,6 +59,22 @@ void GeneralizationGraphicsItem::reroute()
     this->refreshDisplay();
 }
 
+// I_Serializable overloads
+QJsonObject GeneralizationGraphicsItem::toJson() const
+{
+    QJsonObject l_MyJson = GraphicConnector::toJson();
+
+    l_MyJson.insert("RouteType", this->isCurved()?"Curved":"Square");
+
+    return l_MyJson;
+}
+void GeneralizationGraphicsItem::fromJson(const QJsonObject& p_Json)
+{
+    GraphicConnector::fromJson(p_Json);
+
+    this->setCurved(p_Json["RouteType"].toString() == "Curved");
+    this->refreshDisplay();
+}
 QString GeneralizationGraphicsItem::getSerializableName() const
 {
     return SERIALIZABLE_NAME;
@@ -114,6 +132,7 @@ void GeneralizationGraphicsItem::openConfiguration()
     this->getConfig<GeneralizationConfiguration>().setListener(this->getSelectableType(), this->getID());
 
     this->getConfig<GeneralizationConfiguration>().setAutoRoute(!this->getPathIsForced());
+    this->getConfig<GeneralizationConfiguration>().setCurvedInfo(this->isCurved());
 
     // Let's rock
     ConfigWidget::open(&this->getConfig<GeneralizationConfiguration>());

@@ -262,6 +262,10 @@ void CompositionGraphicsItem::setupLabel()
         }
         m_Text->setDefaultTextColor(Qt::GlobalColor::darkGray);
     }
+    else
+    {
+        m_Text->setPlainText("");
+    }
 
     switch(this->getConnectFrom()->getConnectDirectionFromPos(this->getPath()[0]))
     {

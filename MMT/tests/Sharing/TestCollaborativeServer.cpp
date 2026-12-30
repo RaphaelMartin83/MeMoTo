@@ -94,9 +94,7 @@ void TestCollaborativeServer::dataFromClientWithOthers()
     f.m_Server.updateData("last");
     QTRY_VERIFY(l_Sender.m_Data.contains("last"));
 
-    QEXPECT_FAIL("", "The sender receives its own data", Continue);
     QCOMPARE(l_Sender.m_Data, QList<QByteArray>() << "last");
-    QEXPECT_FAIL("", "Data is applied once per connected client", Continue);
     QCOMPARE(f.m_Listener.m_Data, QList<QByteArray>() << "data");
 }
 

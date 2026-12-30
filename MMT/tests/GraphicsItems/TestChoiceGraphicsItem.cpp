@@ -129,8 +129,10 @@ void TestChoiceGraphicsItem::resize()
     f.m_Choice->move(moveTo);
     QCOMPARE(f.m_Choice->getCollisionRectangle(), expected);
 
-    // Not smaller than the default size
+    // Not smaller than the default size, even beyond the opposite side
     f.m_Choice->move(QPoint(1000, 1000));
+    QCOMPARE(f.m_Choice->getCollisionRectangle(), QRect(960, 960, 80, 80));
+    f.m_Choice->move(2*QPoint(1000, 1000) - moveTo);
     QCOMPARE(f.m_Choice->getCollisionRectangle(), QRect(960, 960, 80, 80));
 }
 

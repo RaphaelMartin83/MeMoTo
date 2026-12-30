@@ -185,7 +185,7 @@ QString StateGraphicsItem::getDataFromField(const QString& p_FieldName) const
     {
         l_Ret = this->getExitAction();
     }
-    else if( "Setereotype" == p_FieldName )
+    else if( "Stereotype" == p_FieldName )
     {
         l_Ret = this->getStereotype();
     }

@@ -77,7 +77,6 @@ void TestConfigWidget::openTwice()
     ConfigWidget::open(&l_Content);
     ConfigWidget::open(&l_Content);
 
-    QEXPECT_FAIL("", "Known issue: QLayout::widget() is always null, the content is stacked twice", Continue);
     QCOMPARE(ConfigWidget::m_ContentsStack->count(), 1);
 
     while( 0 != ConfigWidget::m_ContentsStack->count() )
@@ -108,6 +107,5 @@ void TestConfigWidget::reuseAfterDelete()
     ConfigWidget::deleteInstance();
     ConfigWidget::getInstance();
 
-    QEXPECT_FAIL("", "Known issue: getInstance does not create the stack again, next open would crash", Continue);
     QVERIFY(nullptr != ConfigWidget::m_ContentsStack);
 }

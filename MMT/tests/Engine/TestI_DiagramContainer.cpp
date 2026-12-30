@@ -141,7 +141,9 @@ void TestI_DiagramContainer::deleteSelected_data()
     QTest::newRow("selectable") << QPoint(5000, 5000) << 5;
     QTest::newRow("connectable") << QPoint(3000, 1000) << 5;
     QTest::newRow("container and its connection") << QPoint(2000, 1000) << 4;
-    QTest::newRow("container and its content") << QPoint(910, 1000) << 6;
+    // Its connection too
+    QTest::newRow("container and its content") << QPoint(910, 1000) << 3;
+    QTest::newRow("side of a container") << QPoint(870, 1000) << 6;
     QTest::newRow("content of a container") << QPoint(1000, 1000) << 5;
     QTest::newRow("connector") << QPoint(1700, 1000) << 5;
 }
@@ -197,7 +199,6 @@ void TestI_DiagramContainer::deleteSeveral()
 
     l_Diagram.deletePressed();
 
-    QEXPECT_FAIL("", "The item following a deleted one is skipped", Continue);
     QCOMPARE(int(l_Diagram.getAllSelectables().count()), 0);
 }
 
@@ -226,7 +227,6 @@ void TestI_DiagramContainer::deleteContainerConnections()
 
     f.m_Diagram.deleteConnectableConnections(f.m_Idle);
 
-    QEXPECT_FAIL("", "The connector following a deleted one is skipped", Continue);
     QCOMPARE(int(f.m_Diagram.getAllConnectors().count()), 0);
 }
 
@@ -339,7 +339,6 @@ void TestI_DiagramContainer::jsonContainer()
     const QJsonObject l_Before = l_Json["States"].toArray()[0].toObject();
     const QJsonObject l_After = l_Loaded.toJson()["States"].toArray()[0].toObject();
     QCOMPARE(l_After["Contained"], l_Before["Contained"]);
-    QEXPECT_FAIL("", "Containers grow each time they are loaded", Continue);
     QCOMPARE(l_After["Width"].toInt(), l_Before["Width"].toInt());
 }
 
@@ -351,18 +350,56 @@ void TestI_DiagramContainer::undoRedo()
     l_Diagram.getToolBox()->useTool(QPoint(3000, 1000), Qt::LeftButton);
     QCOMPARE(int(l_Diagram.getAllSelectables().count()), 2);
 
-    // It's up to the caller to clear the diagram first
-    l_Diagram.clearAll();
     l_Diagram.undo();
     QCOMPARE(int(l_Diagram.getAllSelectables().count()), 1);
-    l_Diagram.clearAll();
     l_Diagram.undo();
     QCOMPARE(int(l_Diagram.getAllSelectables().count()), 0);
-    l_Diagram.clearAll();
+    // Nothing left to undo
+    l_Diagram.undo();
     l_Diagram.redo();
-    l_Diagram.clearAll();
     l_Diagram.redo();
     QCOMPARE(int(l_Diagram.getAllSelectables().count()), 2);
+    // Nothing left to redo
+    l_Diagram.redo();
+    QCOMPARE(int(l_Diagram.getAllSelectables().count()), 2);
+}
+
+void TestI_DiagramContainer::connectorWithoutEnds()
+{
+    Fixture f;
+    f.m_Transition->select();
+    f.m_Diagram.copyPressed();
+    QJsonObject l_Json = f.m_Diagram.toJson();
+    l_Json.remove("States");
+
+    // Neither pasted nor loaded: there is nothing to connect
+    Diagram l_Other;
+    l_Other.pastePressed();
+    QCOMPARE(int(l_Other.getAllConnectors().count()), 0);
+    l_Other.fromJson(l_Json);
+    QCOMPARE(int(l_Other.getAllConnectors().count()), 0);
+    QCOMPARE(int(l_Other.getAllSelectables().count()), 1);
+
+    // Pasted when the items are still there
+    f.m_Diagram.pastePressed();
+    QCOMPARE(int(f.m_Diagram.getAllConnectors().count()), 2);
+}
+
+void TestI_DiagramContainer::deleteSeveralChildren()
+{
+    Fixture f;
+    for( int i_child = -1; i_child <= 1; i_child++ )
+    {
+        ChoiceGraphicsItem* l_Child = new ChoiceGraphicsItem(QPoint(1000 + 20*i_child, 1000));
+        f.m_Diagram.addConnectable(l_Child);
+        l_Child->select();
+    }
+    QCOMPARE(int(f.m_Idle->getAllSelectables().count()), 3);
+
+    f.m_Diagram.deletePressed();
+
+    QCOMPARE(int(f.m_Idle->getAllSelectables().count()), 0);
+    QCOMPARE(f.count(), 4);
 }
 
 void TestI_DiagramContainer::print()

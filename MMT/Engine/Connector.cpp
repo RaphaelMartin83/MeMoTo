@@ -177,15 +177,16 @@ void Connector::setPath(const QList<QPoint>& p_Points)
     QPoint l_FromPt = this->getPath().first();
     QPoint l_ToPoint = this->getPath().last();
 
+    m_PathIsForced = true;
     m_Path.clear();
 
-    this->setPath(0U, l_FromPt);
-    unsigned short i_pt = 1U;
-    for(; i_pt <= p_Points.count(); i_pt++)
+    // Both ends are on the items, which may not be on the grid
+    m_Path.append(l_FromPt);
+    for(unsigned short i_pt = 1U; i_pt <= p_Points.count(); i_pt++)
     {
         this->setPath(i_pt, p_Points[i_pt - 1U]);
     }
-    this->setPath(i_pt, l_ToPoint);
+    m_Path.append(l_ToPoint);
 }
 
 I_ConnectableContainer* Connector::getContainer()
@@ -450,7 +451,7 @@ void Connector::reroute()
         if( (l_fdx == l_tdx) && (l_fdy == l_tdy) )
         {
             // It's a translation
-            for( unsigned int i_pt = 0U; i_pt < this->getPath().count(); i_pt++ )
+            for( unsigned int i_pt = 1U; i_pt < (this->getPath().count() - 1U); i_pt++ )
             {
                 QPoint l_tmpPt = this->getPath()[i_pt];
                 l_tmpPt.setX(l_tmpPt.x() + l_fdx);
@@ -458,12 +459,10 @@ void Connector::reroute()
                 this->setPath(i_pt, l_tmpPt);
             }
         }
-        else
-        {
-            // It's not a translation, do what we can
-            this->setPath(0U, l_fromPoint);
-            this->setPath(this->getPath().count() - 1, l_toPoint);
-        }
+
+        // Both ends always follow the items
+        m_Path.first() = l_fromPoint;
+        m_Path.last() = l_toPoint;
     }
     else
     {
@@ -821,6 +820,7 @@ void Connector::routeBackToFace(const QPoint& p_fromPoint, const QPoint& p_toPoi
                 // In this case, the shortcut needs space with to target element
                 l_Point2.setX(p_toPoint.x() - this->getClearanceFromConnectables());
                 m_Path.last() = l_Point2;
+                l_Point3.setX(l_Point2.x());
             }
             // Means we can go straight at the last Y
             l_Point3.setY(p_toPoint.y());
@@ -868,6 +868,7 @@ void Connector::routeBackToFace(const QPoint& p_fromPoint, const QPoint& p_toPoi
                 // In this case, the shortcut needs space with to target element
                 l_Point2.setX(p_toPoint.x() + this->getClearanceFromConnectables());
                 m_Path.last() = l_Point2;
+                l_Point3.setX(l_Point2.x());
             }
             // Means we can go straight at the last Y
             l_Point3.setY(p_toPoint.y());
@@ -1150,7 +1151,6 @@ void Connector::routeBackToSide(const QPoint& p_fromPoint, const QPoint& p_toPoi
         {
             // Bottom
             l_Point3.setY(l_fromCollisionRect.bottom() + this->getClearanceFromConnectables());
-            m_Path.append(l_Point3);
         }
         else
         {
@@ -1200,7 +1200,6 @@ void Connector::routeBackToSide(const QPoint& p_fromPoint, const QPoint& p_toPoi
         {
             // Bottom
             l_Point3.setY(l_fromCollisionRect.bottom() + this->getClearanceFromConnectables());
-            m_Path.append(l_Point3);
         }
         else
         {

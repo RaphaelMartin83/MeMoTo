@@ -143,13 +143,18 @@ void TestI_SquarishGraphicsItem::resize()
 
 void TestI_SquarishGraphicsItem::resizeTooSmall()
 {
-    // Right side dragged beyond the left one (far away: the closer, the bigger the item gets)
+    // Right side dragged beyond the left one, which does not move
     Square l_Square;
     l_Square.select(QPoint(1090, 1000));
-    l_Square.move(QPoint(-59100, 1000));
+    l_Square.move(QPoint(600, 1000));
 
-    QEXPECT_FAIL("", "Negative width is stored as unsigned, item becomes huge", Continue);
-    QVERIFY(l_Square.getWidth() <= 200U);
+    QCOMPARE(l_Square.getCollisionRectangle(), QRect(900, 900, 80, 200));
+
+    // Same with a corner
+    Square l_Other;
+    l_Other.select(QPoint(910, 910));
+    l_Other.move(QPoint(3000, 3000));
+    QCOMPARE(l_Other.getCollisionRectangle(), QRect(1020, 1020, 80, 80));
 }
 
 void TestI_SquarishGraphicsItem::child()
@@ -173,31 +178,24 @@ void TestI_SquarishGraphicsItem::child()
 void TestI_SquarishGraphicsItem::fitContent_data()
 {
     QTest::addColumn<QPoint>("pos");
-    QTest::addColumn<QByteArray>("knownBug");
 
-    static const QByteArray s_NotCentered = "Size grows around the center: the item does not reach its content";
-    static const QByteArray s_NoBug;
-    QTest::newRow("center") << QPoint(1000, 1000) << s_NoBug;
-    QTest::newRow("left") << QPoint(800, 1000) << s_NotCentered;
-    QTest::newRow("right") << QPoint(1200, 1000) << s_NotCentered;
-    QTest::newRow("top") << QPoint(1000, 800) << QByteArray("Grows its width instead of its height");
-    QTest::newRow("bottom") << QPoint(1000, 1200) << s_NotCentered;
+    QTest::newRow("center") << QPoint(1000, 1000);
+    QTest::newRow("left") << QPoint(800, 1000);
+    QTest::newRow("right") << QPoint(1200, 1000);
+    QTest::newRow("top") << QPoint(1000, 800);
+    QTest::newRow("bottom") << QPoint(1000, 1200);
 }
 void TestI_SquarishGraphicsItem::fitContent()
 {
     QFETCH(QPoint, pos);
-    QFETCH(QByteArray, knownBug);
     Square l_Square;
     FakeConnectable* l_Child = new FakeConnectable(pos, 100);
 
     l_Square.addConnectable(l_Child);
 
-    if( !knownBug.isEmpty() )
-    {
-        QEXPECT_FAIL("", knownBug.constData(), Continue);
-    }
     QVERIFY(l_Square.getCollisionRectangle().contains(l_Child->getCollisionRectangle()));
-    // In any case, never shrinks
+    // The content does not move, and the item never shrinks
+    QCOMPARE(l_Child->getPos(), pos);
     QVERIFY(l_Square.getWidth() >= 200U);
     QVERIFY(l_Square.getHeight() >= 200U);
 }

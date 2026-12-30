@@ -21,7 +21,7 @@ public:
     void registerListener(I_ConnectionListener* p_Listener);
 
 private:
-    I_ConnectionListener* m_Listener;
+    I_ConnectionListener* m_Listener = nullptr;
 };
 
 #endif // COLLABORATIVECLIENT_H

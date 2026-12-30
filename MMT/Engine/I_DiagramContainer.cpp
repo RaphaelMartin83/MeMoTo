@@ -83,7 +83,7 @@ void I_DiagramContainer::deletePressed()
     bool l_hasChanged = false;
     // If anything is selected, delete it
     const QList<I_Selectable*>& l_Selectables = this->getPureSelectables();
-    for( unsigned int i_items=0u; i_items < l_Selectables.count(); i_items++ )
+    for( unsigned int i_items=0u; i_items < l_Selectables.count(); )
     {
         if( this->getSelectableAt(i_items)->isFullySelected() )
         {
@@ -91,10 +91,14 @@ void I_DiagramContainer::deletePressed()
             this->deleteSelectableAt(i_items);
             l_hasChanged = true;
         }
+        else
+        {
+            i_items++;
+        }
     }
 
     const QList<I_Connectable*>& l_Connectables = this->getPureConnectables();
-    for( unsigned int i_items=0u; i_items < l_Connectables.count(); i_items++ )
+    for( unsigned int i_items=0u; i_items < l_Connectables.count(); )
     {
         if( this->getConnectableAt(i_items)->isFullySelected() )
         {
@@ -103,9 +107,13 @@ void I_DiagramContainer::deletePressed()
             this->deleteConnectableAt(i_items);
             l_hasChanged = true;
         }
+        else
+        {
+            i_items++;
+        }
     }
 
-    for( unsigned int i_items=0U; i_items < this->getPureContainers().count(); i_items++ )
+    for( unsigned int i_items=0U; i_items < this->getPureContainers().count(); )
     {
         I_Selectable* l_SelectedChild = this->getPureContainers()[i_items]->getChildSelected();
         if( static_cast<I_ContainerGraphicsItem*>(this->getPureContainers()[i_items])->isFullySelected() )
@@ -128,12 +136,17 @@ void I_DiagramContainer::deletePressed()
             {
                 this->deleteConnectableConnections(l_ConnectableSelectedChild);
             }
+            // Stays on this container: other children may be selected
             this->getPureContainers()[i_items]->deleteSelectedChild();
             l_hasChanged = true;
         }
+        else
+        {
+            i_items++;
+        }
     }
 
-    for( unsigned int i_items=0U; i_items < m_Connectors.count(); i_items++ )
+    for( unsigned int i_items=0U; i_items < m_Connectors.count(); )
     {
         if( m_Connectors[i_items]->isFullySelected() )
         {
@@ -141,6 +154,10 @@ void I_DiagramContainer::deletePressed()
             delete m_Connectors[i_items];
             m_Connectors.removeAt(i_items);
             l_hasChanged = true;
+        }
+        else
+        {
+            i_items++;
         }
     }
 
@@ -432,6 +449,7 @@ void I_DiagramContainer::deleteConnectableConnections(I_Connectable* p_Connectab
                     l_Container->isItYourChild(m_Connectors[i_connectors]->getConnectTo()) )
             {
                 this->deleteConnectorAt(i_connectors);
+                i_connectors--;
             }
         }
     }
@@ -510,7 +528,10 @@ void I_DiagramContainer::fromJson(const QJsonObject& p_Json)
         for(QJsonArray::const_iterator l_CurrentTypeIt = l_ItemTypeJson.begin();
         l_CurrentTypeIt < l_ItemTypeJson.end(); l_CurrentTypeIt++)
         {
-            this->getToolBox()->getToolsList()[l_ConnectorsIDs[i_connectors]]->use(l_CurrentTypeIt->toObject(), this);
+            if( this->areConnectorEndsKnown(l_CurrentTypeIt->toObject()) )
+            {
+                this->getToolBox()->getToolsList()[l_ConnectorsIDs[i_connectors]]->use(l_CurrentTypeIt->toObject(), this);
+            }
         }
     }
 }
@@ -707,6 +728,21 @@ I_ContainerGraphicsItem* I_DiagramContainer::getContainerAtPos(QPoint p_Pos)
     return l_Ret;
 }
 
+bool I_DiagramContainer::areConnectorEndsKnown(const QJsonObject& p_Connector) const
+{
+    const bool l_Ret =
+        (nullptr != this->getConnectableFromTypeAndID(p_Connector["ConnectFromType"].toString(),
+                                                      QUuid::fromString(p_Connector["ConnectFromID"].toString()))) &&
+        (nullptr != this->getConnectableFromTypeAndID(p_Connector["ConnectToType"].toString(),
+                                                      QUuid::fromString(p_Connector["ConnectToID"].toString())));
+    if( !l_Ret )
+    {
+        qWarning() << "Connector ignored, it is connected to an unknown item:" << p_Connector["ID"].toString();
+    }
+
+    return l_Ret;
+}
+
 void I_DiagramContainer::pasteJson(const QJsonObject& p_Json, const QPoint& p_MiddlePointToPaste)
 {
     QList<unsigned short> l_ConnectorsIDs;
@@ -763,8 +799,11 @@ void I_DiagramContainer::pasteJson(const QJsonObject& p_Json, const QPoint& p_Mi
         for(QJsonArray::iterator l_CurrentTypeIt = l_ItemTypeJson.begin();
             l_CurrentTypeIt < l_ItemTypeJson.end(); l_CurrentTypeIt++)
         {
-            this->getToolBox()->getToolsList()[l_ConnectorsIDs[i_connectors]]->paste(l_CurrentTypeIt->toObject(),
-                                                                                     p_MiddlePointToPaste, this);
+            if( this->areConnectorEndsKnown(l_CurrentTypeIt->toObject()) )
+            {
+                this->getToolBox()->getToolsList()[l_ConnectorsIDs[i_connectors]]->paste(l_CurrentTypeIt->toObject(),
+                                                                                         p_MiddlePointToPaste, this);
+            }
         }
     }
 }

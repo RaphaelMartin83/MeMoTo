@@ -2,6 +2,7 @@
 #include <QKeyEvent>
 #include <QJsonObject>
 #include <QFile>
+#include <QFileInfo>
 #include <QDir>
 #include <QStandardPaths>
 #include <QMimeData>
@@ -23,6 +24,7 @@
 #include <DiagramScenes/ClassDiagramScene.h>
 
 #include "MainWindow.h"
+#include "MeMoToApplication.h"
 
 static const char* s_ProgramName = "MeMoTo";
 
@@ -58,11 +60,21 @@ MainWindow::~MainWindow()
     ConfigWidget::deleteInstance();
 }
 
-void MainWindow::dragMoveEnent(QDragMoveEvent* event)
+QString MainWindow::getDraggedFile(const QMimeData* p_Data)
 {
-    static const QRegularExpression regexp = QRegularExpression("*.memoto");
-    if(event->mimeData()->urls().size() != 1 &&
-        !event->mimeData()->urls().first().path().contains(regexp))
+    const QList<QUrl> l_URLs = p_Data->urls();
+    if( 1 != l_URLs.count() )
+    {
+        return QString();
+    }
+
+    const QString l_Path = l_URLs.first().toLocalFile();
+    return l_Path.endsWith(MeMoToApplication::FileExtension(), Qt::CaseInsensitive) ? l_Path : QString();
+}
+
+void MainWindow::dragMoveEvent(QDragMoveEvent* event)
+{
+    if( MainWindow::getDraggedFile(event->mimeData()).isEmpty() )
     {
         return;
     }
@@ -70,9 +82,7 @@ void MainWindow::dragMoveEnent(QDragMoveEvent* event)
 }
 void MainWindow::dragEnterEvent(QDragEnterEvent* event)
 {
-    static const QRegularExpression regexp = QRegularExpression("*.memoto");
-    if(event->mimeData()->urls().size() != 1 &&
-        !event->mimeData()->urls().first().path().contains(regexp))
+    if( MainWindow::getDraggedFile(event->mimeData()).isEmpty() )
     {
         return;
     }
@@ -85,16 +95,15 @@ void MainWindow::dragLeaveEvent(QDragLeaveEvent* event)
 }
 void MainWindow::dropEvent(QDropEvent* event)
 {
-    static const QRegularExpression regexp = QRegularExpression("*.memoto");
-    if(event->mimeData()->urls().size() != 1 &&
-        !event->mimeData()->urls().first().path().contains(regexp))
+    const QString path = MainWindow::getDraggedFile(event->mimeData());
+    if( path.isEmpty() )
     {
         return;
     }
 
     this->hideDropView();
-    QString path = event->mimeData()->urls().first().path();
-    if(m_isControlBeingPressed)
+    // The key may have been pressed while another application had the focus
+    if( m_isControlBeingPressed || (event->modifiers() & Qt::ControlModifier) )
     {
         this->fileSelectedForLoading(path);
     }
@@ -226,12 +235,10 @@ void MainWindow::saveAsMenuClicked()
 }
 void MainWindow::undoMenuClicked()
 {
-    m_Diagrams[m_CurrentDiagramID]->clearAll();
     m_Diagrams[m_CurrentDiagramID]->undo();
 }
 void MainWindow::redoMenuClicked()
 {
-    m_Diagrams[m_CurrentDiagramID]->clearAll();
     m_Diagrams[m_CurrentDiagramID]->redo();
 }
 void MainWindow::copyMenuClicked()
@@ -254,22 +261,23 @@ void MainWindow::printMenuClicked()
 {
     Q_ASSERT(nullptr != m_FileManager);
 
-    if( ("" != m_FileManager->getFileName()) )
+    // Open print configuration
+    if( nullptr == s_PrintImageConfiguration )
     {
-        m_FileManager->saveDiagrams();
+        s_PrintImageConfiguration = new PrintImageConfiguration();
+        s_PrintImageConfiguration->registerConfigListener(this);
     }
-    else
+
+    QString l_ImageName = this->getCurrentDiagram()->getDiagramString();
+    if( "" != m_FileManager->getFileName() )
     {
-        // Open save configuration
-        if( nullptr == s_SaveFileConfiguration )
-        {
-            s_PrintImageConfiguration = new PrintImageConfiguration();
-            s_PrintImageConfiguration->registerConfigListener(this);
-        }
-        s_PrintImageConfiguration->setFileName(
-            m_FileManager->getFileName() + this->getCurrentDiagram()->getDiagramString());
-        ConfigWidget::open(s_PrintImageConfiguration);
+        // Proposes to write the image next to the diagram
+        const QFileInfo l_FileInfo(m_FileManager->getFileName());
+        l_ImageName = l_FileInfo.completeBaseName() + l_ImageName;
+        s_PrintImageConfiguration->setPath(l_FileInfo.absolutePath());
     }
+    s_PrintImageConfiguration->setFileName(l_ImageName);
+    ConfigWidget::open(s_PrintImageConfiguration);
 }
 
 void MainWindow::closeEvent(QCloseEvent* p_event)
@@ -561,7 +569,7 @@ void MainWindow::keyPressEvent(QKeyEvent* p_Event)
     {
         this->loadPressed();
     }
-    else if( (p_Event->key() == Qt::Key_O) && (p_Event->modifiers() && Qt::ControlModifier) && (p_Event->modifiers() && Qt::ShiftModifier) )
+    else if( (p_Event->key() == Qt::Key_O) && (p_Event->modifiers() == (Qt::ControlModifier | Qt::ShiftModifier)) )
     {
         this->loadPressed(true);
     }
@@ -579,12 +587,10 @@ void MainWindow::keyPressEvent(QKeyEvent* p_Event)
     }
     else if( p_Event->matches(QKeySequence::Undo) )
     {
-        m_Diagrams[m_CurrentDiagramID]->clearAll();
         m_Diagrams[m_CurrentDiagramID]->undo();
     }
     else if( p_Event->matches(QKeySequence::Redo) )
     {
-        m_Diagrams[m_CurrentDiagramID]->clearAll();
         m_Diagrams[m_CurrentDiagramID]->redo();
     }
     else if( p_Event->matches(QKeySequence::Find) )
@@ -601,7 +607,7 @@ void MainWindow::keyPressEvent(QKeyEvent* p_Event)
     }
 }
 
-void MainWindow::keyReleasedEvent(QKeyEvent* p_Event)
+void MainWindow::keyReleaseEvent(QKeyEvent* p_Event)
 {
     switch(p_Event->key())
     {
@@ -611,6 +617,16 @@ void MainWindow::keyReleasedEvent(QKeyEvent* p_Event)
     default:
         break;
     }
+}
+
+void MainWindow::changeEvent(QEvent* p_Event)
+{
+    if( (QEvent::ActivationChange == p_Event->type()) && !this->isActiveWindow() )
+    {
+        // Another window will receive the release of the key
+        m_isControlBeingPressed = false;
+    }
+    QMainWindow::changeEvent(p_Event);
 }
 
 void MainWindow::savePressed(bool p_alwaysOpen)

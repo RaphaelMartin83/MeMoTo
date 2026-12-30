@@ -36,7 +36,6 @@ void TestClassDiagramScene::toolBox()
     QCOMPARE(diagram().getToolBox(), l_ToolBox);
 
     ClassDiagramScene l_Other;
-    QEXPECT_FAIL("", "Creation flag is shared between instances", Continue);
     QVERIFY(nullptr != l_Other.getToolBox());
 }
 

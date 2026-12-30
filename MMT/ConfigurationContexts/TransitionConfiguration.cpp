@@ -57,8 +57,8 @@ TransitionConfiguration::TransitionConfiguration()
     m_Layout->addWidget(m_CurvedLabel, l_row, 0, 1, 1, Qt::Alignment());
     m_Layout->addWidget(m_CurvedCheckBox, l_row++, 1, 1, 1, Qt::Alignment());
 
-    m_Layout->addWidget(m_ConnectFromLabel, l_row++, -1, 1, 1, Qt::Alignment());
-    m_Layout->addWidget(m_ConnectToLabel, l_row++, -1, 1, 1, Qt::Alignment());
+    m_Layout->addWidget(m_ConnectFromLabel, l_row++, 0, 1, -1, Qt::Alignment());
+    m_Layout->addWidget(m_ConnectToLabel, l_row++, 0, 1, -1, Qt::Alignment());
 
     m_Layout->addWidget(m_CancelButton, l_row, 0, 1, 1, Qt::Alignment());
     m_Layout->addWidget(m_OKButton, l_row++, 1, 1, 1, Qt::Alignment());

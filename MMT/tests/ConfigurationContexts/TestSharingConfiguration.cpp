@@ -80,7 +80,6 @@ void TestSharingConfiguration::startServerUsesItsOwnPort()
 
     findButton(l_Config, "Start", 1)->click();
 
-    QEXPECT_FAIL("", "Known issue: the port of the client part is used to open the session", Continue);
     QCOMPARE(m_Calls, QStringList() << "server 3000");
 }
 

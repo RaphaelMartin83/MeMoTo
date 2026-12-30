@@ -142,8 +142,10 @@ void TestMainWindow::title()
 
 void TestMainWindow::print()
 {
-    // Shall stay before any test opening the save configuration: the application crashes if it has
-    // been opened before this one, see printMenuClicked
+    // The save configuration has been opened before
+    triggerMenu("Save");
+    s_Window->fileSavingCanceled();
+
     QTemporaryDir l_Dir;
     triggerMenu("Print");
     PrintImageConfiguration* l_Config = opened<PrintImageConfiguration>();
@@ -162,10 +164,13 @@ void TestMainWindow::print()
 
 void TestMainWindow::printKnownFile()
 {
-    s_FileManager.m_FileName = "diagram.memoto";
+    // Image is proposed next to the diagram, which is not saved
+    s_FileManager.m_FileName = "/some/where/diagram.memoto";
     triggerMenu("Print");
-    QEXPECT_FAIL("", "Once the diagram has a file, printing saves it instead", Continue);
-    QVERIFY(nullptr != opened<PrintImageConfiguration>());
+    PrintImageConfiguration* l_Config = opened<PrintImageConfiguration>();
+    QVERIFY(nullptr != l_Config);
+    QCOMPARE(QDir::cleanPath(l_Config->getFilePathAndName()), QDir::cleanPath(QDir("/some/where").absoluteFilePath("diagramFirst.svg")));
+    QCOMPARE(s_FileManager.m_saveCount, 0U);
 }
 
 void TestMainWindow::switchDiagram()
@@ -383,8 +388,8 @@ void TestMainWindow::redoNothing()
     addState(QPoint(1000, 1000));
 
     triggerMenu("Redo");
+    pressShortcut(QKeySequence::Redo);
 
-    QEXPECT_FAIL("", "The diagram is cleared, but there is nothing to redo: everything is lost", Continue);
     QCOMPARE(count(), 1);
 }
 
@@ -458,7 +463,7 @@ static bool dropFile(const QString& p_Path)
     const bool l_isDisplayed = l_Enter.isAccepted() && l_DropLabel->isVisible();
 
     QDragMoveEvent l_Move(QPoint(20, 20), Qt::CopyAction, &l_Data, Qt::LeftButton, Qt::NoModifier);
-    s_Window->dragMoveEnent(&l_Move);
+    s_Window->dragMoveEvent(&l_Move);
 
     QDropEvent l_Drop(QPointF(20, 20), Qt::CopyAction, &l_Data, Qt::LeftButton, Qt::NoModifier);
     s_Window->dropEvent(&l_Drop);
@@ -467,7 +472,6 @@ static bool dropFile(const QString& p_Path)
 
 void TestMainWindow::drop()
 {
-    // Shall stay before any test using the Control key, see dropAfterControl
     QVERIFY(dropFile("/tmp/diagram.memoto"));
     QCOMPARE(InstanceLauncher_count, 1U);
     QCOMPARE(InstanceLauncher_lastArguments, QStringList("/tmp/diagram.memoto"));
@@ -476,7 +480,7 @@ void TestMainWindow::drop()
 
 void TestMainWindow::dropWithControl()
 {
-    QTemporaryFile l_File;
+    QTemporaryFile l_File("XXXXXX.memoto");
     QVERIFY(l_File.open());
 
     QTest::keyPress(s_Window, Qt::Key_Control);
@@ -490,13 +494,48 @@ void TestMainWindow::dropWithControl()
 
 void TestMainWindow::dropAfterControl()
 {
-    QTemporaryFile l_File;
+    QTemporaryFile l_File("XXXXXX.memoto");
     QVERIFY(l_File.open());
 
     QTest::keyClick(s_Window, Qt::Key_Control);
     QVERIFY(dropFile(l_File.fileName()));
 
-    QEXPECT_FAIL("", "Control is never seen as released: the file replaces the current diagrams", Continue);
+    QCOMPARE(s_FileManager.m_loadCount, 0U);
+}
+
+void TestMainWindow::dropAnythingElse_data()
+{
+    QTest::addColumn<QList<QUrl>>("urls");
+    QTest::newRow("text") << QList<QUrl>();
+    QTest::newRow("other file") << (QList<QUrl>() << QUrl::fromLocalFile("/tmp/picture.png"));
+    QTest::newRow("several files") << (QList<QUrl>() << QUrl::fromLocalFile("/tmp/a.memoto") << QUrl::fromLocalFile("/tmp/b.memoto"));
+    QTest::newRow("web page") << (QList<QUrl>() << QUrl("http://localhost/a.memoto"));
+}
+void TestMainWindow::dropAnythingElse()
+{
+    QFETCH(QList<QUrl>, urls);
+    QMimeData l_Data;
+    l_Data.setText("text");
+    if( !urls.isEmpty() )
+    {
+        l_Data.setUrls(urls);
+    }
+
+    QDragEnterEvent l_Enter(QPoint(10, 10), Qt::CopyAction, &l_Data, Qt::LeftButton, Qt::NoModifier);
+    l_Enter.ignore();
+    s_Window->dragEnterEvent(&l_Enter);
+    QVERIFY(!l_Enter.isAccepted());
+    QDragMoveEvent l_Move(QPoint(20, 20), Qt::CopyAction, &l_Data, Qt::LeftButton, Qt::NoModifier);
+    l_Move.ignore();
+    s_Window->dragMoveEvent(&l_Move);
+    QVERIFY(!l_Move.isAccepted());
+    QDropEvent l_Drop(QPointF(20, 20), Qt::CopyAction, &l_Data, Qt::LeftButton, Qt::NoModifier);
+    l_Drop.ignore();
+    s_Window->dropEvent(&l_Drop);
+    QVERIFY(!l_Drop.isAccepted());
+
+    QVERIFY(s_First->getView()->isVisible());
+    QCOMPARE(InstanceLauncher_count, 0U);
     QCOMPARE(s_FileManager.m_loadCount, 0U);
 }
 

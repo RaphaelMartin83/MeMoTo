@@ -199,11 +199,15 @@ void ClassConfiguration::CancelPressed()
 void ClassConfiguration::methodsChanged()
 {
     // Check if an item has to be removed
-    for( unsigned short i_items=0U; i_items<m_MethodsList->count(); i_items++ )
+    for( unsigned short i_items=0U; i_items<m_MethodsList->count(); )
     {
         if( m_MethodsList->item(i_items)->text() == "" )
         {
             delete m_MethodsList->item(i_items);
+        }
+        else
+        {
+            i_items++;
         }
     }
 
@@ -222,11 +226,15 @@ void ClassConfiguration::methodsChanged()
 void ClassConfiguration::attributesChanged()
 {
     // Check if an item has to be removed
-    for( unsigned short i_items=0U; i_items<m_AttributesList->count(); i_items++ )
+    for( unsigned short i_items=0U; i_items<m_AttributesList->count(); )
     {
         if( m_AttributesList->item(i_items)->text() == "" )
         {
             delete m_AttributesList->item(i_items);
+        }
+        else
+        {
+            i_items++;
         }
     }
 

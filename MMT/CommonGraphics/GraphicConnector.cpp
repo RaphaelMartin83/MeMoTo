@@ -394,7 +394,8 @@ bool GraphicConnector::isItYou(QPoint p_Pos) const
         l_ret = m_Handles[i_handles]->isItYou(p_Pos);
     }
 
-    if( !this->isCurved() )
+    // A curved connector with too many points is displayed with lines
+    if( nullptr == m_Curve )
     {
         QGraphicsLineItem l_tmpThickLine;
         QLineF l_tmpLine;
@@ -410,12 +411,9 @@ bool GraphicConnector::isItYou(QPoint p_Pos) const
     }
     else if( false == l_ret )
     {
-        if( nullptr != m_Curve )
-        {
-            this->m_Curve->setPen(QPen(GRAPHIC_CONNECTOR_COLOR, GRAPHIC_CONNECTOR_SELECTION_THICKNESS));
-            l_ret = m_Curve->contains(p_Pos);
-            this->m_Curve->setPen(QPen(GRAPHIC_CONNECTOR_COLOR, GRAPHIC_CONNECTOR_THICKNESS));
-        }
+        this->m_Curve->setPen(QPen(GRAPHIC_CONNECTOR_COLOR, GRAPHIC_CONNECTOR_SELECTION_THICKNESS));
+        l_ret = m_Curve->contains(p_Pos);
+        this->m_Curve->setPen(QPen(GRAPHIC_CONNECTOR_COLOR, GRAPHIC_CONNECTOR_THICKNESS));
     }
 
     return l_ret;

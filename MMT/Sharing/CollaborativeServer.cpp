@@ -39,7 +39,10 @@ void CollaborativeServer::newClientConnected()
         connect(l_newClient, &QWebSocket::binaryMessageReceived, this, &CollaborativeServer::dataReady);
         l_newClient = this->nextPendingConnection();
     }
-    m_Listener->newClientConnected();
+    if( nullptr != m_Listener )
+    {
+        m_Listener->newClientConnected();
+    }
 }
 void CollaborativeServer::start(const QString& p_Host, const quint16& p_Port)
 {
@@ -60,7 +63,7 @@ void CollaborativeServer::updateData(const QByteArray& p_Data)
 }
 void CollaborativeServer::clientDisconnected()
 {
-    for( unsigned int i_clients = 0U; i_clients < m_Clients.count(); i_clients++ )
+    for( unsigned int i_clients = 0U; i_clients < m_Clients.count(); )
     {
         QWebSocket* l_cclient = m_Clients[i_clients];
         if( QAbstractSocket::SocketState::ConnectedState!= l_cclient->state() )
@@ -71,25 +74,26 @@ void CollaborativeServer::clientDisconnected()
             l_cclient->deleteLater();
             m_Clients.removeAt(i_clients);
         }
+        else
+        {
+            i_clients++;
+        }
     }
 }
 void CollaborativeServer::dataReady(QByteArray p_Message)
 {
+    if( nullptr != m_Listener )
+    {
+        m_Listener->dataChanged(p_Message);
+    }
+
+    // Also send to all others
+    const QObject* l_Sender = this->sender();
     for( unsigned int i_clients = 0U; i_clients < m_Clients.count(); i_clients++ )
     {
-        if( nullptr != m_Listener )
+        if( l_Sender != m_Clients[i_clients] )
         {
-            m_Listener->dataChanged(p_Message);
-        }
-
-        // Also send to all others
-        for( unsigned int i_others = 0U; i_others < m_Clients.count(); i_others++ )
-        {
-            if( i_clients != i_others )
-            {
-                QWebSocket* l_cother = m_Clients[i_others];
-                l_cother->sendBinaryMessage(p_Message);
-            }
+            m_Clients[i_clients]->sendBinaryMessage(p_Message);
         }
     }
 }

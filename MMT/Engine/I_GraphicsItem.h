@@ -69,6 +69,11 @@ public:
 
         this->refreshDisplay();
     }
+    // Moves the item only: its children stay where they are, and display is not refreshed
+    void setPosWithoutChildren(const QPoint& p_Pos)
+    {
+        m_Pos = p_Pos;
+    }
     virtual void moveChildren(const QPoint& p_Before,
                               const QPoint& p_After) {}
 
@@ -121,7 +126,7 @@ private:
     QUuid m_ID;
     QPoint m_Pos;
 
-    I_DiagramContainer* m_Container;
+    I_DiagramContainer* m_Container = nullptr;
 };
 
 #endif // I_GRAPHICSITEM_H

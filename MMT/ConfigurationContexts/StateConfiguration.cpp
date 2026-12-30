@@ -44,7 +44,7 @@ StateConfiguration::StateConfiguration()
     m_Layout->addWidget(m_StereotypeLabel, 6, 0, 1, -1, Qt::Alignment());
     m_Layout->addWidget(m_StereotypeEdit, 7, 0, 1, -1, Qt::Alignment());
 
-    m_Layout->addWidget(m_ColorSelection, 8, -1, 1, -1, Qt::Alignment());
+    m_Layout->addWidget(m_ColorSelection, 8, 0, 1, -1, Qt::Alignment());
 
     m_Layout->addWidget(m_CancelButton, 9, 0, 1, 1, Qt::Alignment());
     m_Layout->addWidget(m_OKButton, 9, 1, 1, 1, Qt::Alignment());

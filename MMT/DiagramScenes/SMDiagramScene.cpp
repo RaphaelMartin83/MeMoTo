@@ -11,11 +11,8 @@ SMDiagramScene::SMDiagramScene():
 
 I_ToolBox* SMDiagramScene::getToolBox()
 {
-    static bool ls_isToolBoxCreated = false;
-
-    if( false == ls_isToolBoxCreated )
+    if( nullptr == m_ToolBox )
     {
-        ls_isToolBoxCreated = true;
         m_ToolBox = new SMToolBoxScene();
         m_ToolBox->registerToolBoxListener(this);
     }

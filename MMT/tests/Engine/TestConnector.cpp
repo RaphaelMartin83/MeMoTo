@@ -180,10 +180,6 @@ void TestConnector::rightAngles()
                 const QPoint l_Segment = l_Path[i_pt] - l_Path[i_pt - 1];
                 const bool l_isStraight = (qAbs(l_Segment.x()) <= 1) || (qAbs(l_Segment.y()) <= 1);
 
-                if( (s_Right == from) && (s_Right == to) && (40 == i_dx) && (qAbs(i_dy) >= 260) && (2 == i_pt) )
-                {
-                    QEXPECT_FAIL("", "routeBackToFace uses the X of the second point before adjusting it", Continue);
-                }
                 QVERIFY2(l_isStraight, qPrintable(QString("Item moved by %1, %2: segment %3 is not straight")
                                                   .arg(i_dx).arg(i_dy).arg(i_pt)));
             }
@@ -196,7 +192,6 @@ void TestConnector::noDuplicatedPoint()
     // Each point gets a handle
     Path l_Path = ::route(s_Left, s_Bottom, s_FromPos + QPoint(620, 620));
 
-    QEXPECT_FAIL("", "routeBackToSide adds its third point twice", Continue);
     QCOMPARE(int(l_Path.removeAll(QPoint(850, 1149))), 1);
 }
 
@@ -266,6 +261,27 @@ void TestConnector::forcedPath()
 
     l_Connector->setPath(1U, QPoint(1260, 1400));
     QCOMPARE(l_Connector->getPath()[1], QPoint(1260, 1400));
+}
+
+void TestConnector::forcedPathEnds()
+{
+    // Handles are not always on the grid: ends shall stay on them
+    FakeToolListener l_Container;
+    FakeConnectable l_From(QPoint(1000, 1000), 105);
+    FakeConnectable l_To(QPoint(2000, 1000), 105);
+    const QPoint l_Start = l_From.handlePos(eConnectionDirection_Right);
+    const QPoint l_End = l_To.handlePos(eConnectionDirection_Left);
+    QVERIFY(GridReferential::getPointOnGrid(l_Start) != l_Start);
+
+    RoutedConnector l_Connector(static_cast<const I_Connectable*>(&l_From), &l_To, l_Start, l_End,
+                                &l_Container, Path() << QPoint(1500, 1300));
+    QCOMPARE(l_Connector.getPath(), Path() << l_Start << QPoint(1500, 1300) << l_End);
+    QVERIFY(!l_Connector.needReroute());
+
+    l_To.move(QPoint(2000, 1200));
+    l_Connector.reroute();
+    QCOMPARE(l_Connector.getPath(), Path() << l_Start << QPoint(1500, 1300) << l_End + QPoint(0, 200));
+    QVERIFY(!l_Connector.needReroute());
 }
 
 void TestConnector::rerouteForcedPath()

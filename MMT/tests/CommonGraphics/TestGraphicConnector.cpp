@@ -170,7 +170,6 @@ void TestGraphicConnector::curved()
     QCOMPARE(f.m_Connector.getLastLineAngle(), 0.0);
     QVERIFY(!f.m_Connector.isItYou(QPoint(1500, 900)));
     // The curve goes through (1337, 1062), and is selectable 8 pixels around
-    QEXPECT_FAIL("", "The shape of a curve is the area between its ends, not its line", Continue);
     QVERIFY(f.m_Connector.isItYou(QPoint(1337, 1057)));
 
     f.m_Connector.setCurved(false);

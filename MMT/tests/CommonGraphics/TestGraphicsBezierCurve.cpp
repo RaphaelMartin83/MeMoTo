@@ -2,6 +2,7 @@
 
 #include <QImage>
 #include <QPainter>
+#include <QtMath>
 
 #include <CommonGraphics/GraphicsBezierCurve.h>
 
@@ -31,7 +32,20 @@ void TestGraphicsBezierCurve::shape()
     QFETCH(QList<QPoint>, points);
     QFETCH(QPainterPath, expected);
 
-    QCOMPARE(GraphicsBezierCurve(points).shape(), expected);
+    GraphicsBezierCurve l_Curve(points);
+    l_Curve.setPen(QPen(Qt::black, 4));
+    const QPainterPath l_Shape = l_Curve.shape();
+    for( qreal i_percent = 0.1; i_percent < 1.0; i_percent += 0.1 )
+    {
+        // Follows the line, with the thickness of the pen
+        const QPointF l_Point = expected.pointAtPercent(i_percent);
+        const qreal l_Angle = qDegreesToRadians(expected.angleAtPercent(i_percent));
+        const QPointF l_Normal(qSin(l_Angle), qCos(l_Angle));
+        QVERIFY(l_Shape.contains(l_Point));
+        QVERIFY(l_Shape.contains(l_Point + 1.5*l_Normal));
+        QVERIFY(!l_Shape.contains(l_Point + 3.0*l_Normal));
+        QVERIFY(!l_Shape.contains(l_Point - 3.0*l_Normal));
+    }
 }
 
 void TestGraphicsBezierCurve::boundingRect()

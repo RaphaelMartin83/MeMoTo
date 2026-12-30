@@ -104,6 +104,8 @@ public:
 private:
     void rerouteConnections();
     I_ContainerGraphicsItem* getContainerAtPos(QPoint p_Pos);
+    // A connector cannot exist without both of the items it connects
+    bool areConnectorEndsKnown(const QJsonObject& p_Connector) const;
     void pasteJson(const QJsonObject& p_Json,
                    const QPoint& p_MiddlePointToPaste);
 

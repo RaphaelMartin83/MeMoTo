@@ -67,11 +67,9 @@ void TestGeneralizationGraphicsItem::curvedIsKept()
     f.m_Connector->setCurved(true);
 
     f.m_Connector->select();
-    QEXPECT_FAIL("", "Configuration does not know that the item is curved, so OK makes it straight", Continue);
     QVERIFY(f.m_Connector->getConfig<GeneralizationConfiguration>().getCurvedInfo());
 
     GeneralizationGraphicsItem l_Loaded(f.m_Connector->toJson(), &f.m_Diagram);
-    QEXPECT_FAIL("", "Curved generalizations are not saved", Continue);
     QVERIFY(l_Loaded.isCurved());
 }
 

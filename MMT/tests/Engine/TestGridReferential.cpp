@@ -43,8 +43,6 @@ void TestGridReferential::negativeDistance()
 {
     QCOMPARE(GridReferential::getGridDistance(-40), qint64(-40));
 
-    QEXPECT_FAIL("", "Known issue: the integer division truncates towards zero, -5 is moved to 20", Continue);
     QCOMPARE(GridReferential::getGridDistance(-5), qint64(0));
-    QEXPECT_FAIL("", "Known issue: the integer division truncates towards zero, -15 is moved to 0", Continue);
     QCOMPARE(GridReferential::getGridDistance(-15), qint64(-20));
 }

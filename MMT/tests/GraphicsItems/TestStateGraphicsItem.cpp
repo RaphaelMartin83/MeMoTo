@@ -116,7 +116,6 @@ void TestStateGraphicsItem::search()
     QCOMPARE(f.m_State->getDataFromField("EntryAction"), QString("enter()"));
     QCOMPARE(f.m_State->getDataFromField("ExitAction"), QString("exit()"));
     QCOMPARE(f.m_State->getDataFromField("Unknown"), QString());
-    QEXPECT_FAIL("", "Field is misspelled in getDataFromField", Continue);
     QCOMPARE(f.m_State->getDataFromField("Stereotype"), QString("<<stereotype>>"));
 }
 

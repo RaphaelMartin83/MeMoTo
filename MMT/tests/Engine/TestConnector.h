@@ -16,6 +16,7 @@ private slots:
     void noDuplicatedPoint();
     void accessors();
     void forcedPath();
+    void forcedPathEnds();
     void rerouteForcedPath();
     void rerouteAuto();
     void json();

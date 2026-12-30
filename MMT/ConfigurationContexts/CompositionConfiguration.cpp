@@ -117,11 +117,15 @@ void CompositionConfiguration::CancelPressed()
 void CompositionConfiguration::attributesChanged()
 {
     // Check if an item has to be removed
-    for( unsigned short i_items=0U; i_items<m_AttributesList->count(); i_items++ )
+    for( unsigned short i_items=0U; i_items<m_AttributesList->count(); )
     {
         if( m_AttributesList->item(i_items)->text() == "" )
         {
             delete m_AttributesList->item(i_items);
+        }
+        else
+        {
+            i_items++;
         }
     }
 
