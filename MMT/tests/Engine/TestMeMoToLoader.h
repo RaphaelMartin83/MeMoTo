@@ -11,6 +11,7 @@ private slots:
     void invalidArray();
     void arrayIsNotAnObject();
     void fileRoundTrip();
+    void saveContent();
     void missingFile();
     void unreadableFile();
     void invalidFile();

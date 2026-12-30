@@ -649,3 +649,29 @@ void TestI_DiagramContainer::clear()
     QCOMPARE(f.count(), 0);
     QVERIFY(f.m_Diagram.items().isEmpty());
 }
+
+void TestI_DiagramContainer::exportToMermaid_data()
+{
+    QTest::addColumn<QString>("mermaid");
+    QTest::addColumn<QString>("output");
+    QTest::addColumn<bool>("success");
+    const QString l_Text = QString::fromUtf8("stateDiagram-v2\n    \xC3\xA9\n");
+    QTest::newRow("written") << l_Text << "diagram.mmd" << true;
+    QTest::newRow("cannot be written") << l_Text << "missing/diagram.mmd" << false;
+    QTest::newRow("not supported by mermaid") << "" << "diagram.mmd" << false;
+}
+void TestI_DiagramContainer::exportToMermaid()
+{
+    QFETCH(QString, mermaid);
+    QFETCH(QString, output);
+    QFETCH(bool, success);
+
+    QTemporaryDir l_Dir;
+    Diagram l_Diagram;
+    l_Diagram.m_Mermaid = mermaid;
+    QCOMPARE(l_Diagram.exportToMermaid(l_Dir.filePath(output)), success);
+
+    QFile l_File(l_Dir.filePath(output));
+    QCOMPARE(l_File.open(QIODevice::ReadOnly), success);
+    QCOMPARE(l_File.isOpen() ? l_File.readAll() : QByteArray(), success ? mermaid.toUtf8() : QByteArray());
+}

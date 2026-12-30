@@ -4,6 +4,9 @@
 #include <CommonGraphics/ConfigLineEdit.h>
 #include <ConfigurationContexts/I_FileDestinationConfiguration.h>
 
+// Rows let empty after the context, for addFirstField
+static const unsigned short FIRST_FIELD_ROWS = 2U;
+
 I_FileDestinationConfiguration::I_FileDestinationConfiguration(const QString& p_Context, const QString& p_Extension):
     m_Extension(p_Extension)
 {
@@ -46,6 +49,7 @@ I_FileDestinationConfiguration::I_FileDestinationConfiguration(const QString& p_
     m_Layout = new QGridLayout();
     unsigned short l_row = 0U;
     m_Layout->addWidget(m_ContextLabel, l_row++, 0, 1, -1, Qt::Alignment());
+    l_row += FIRST_FIELD_ROWS;
     m_Layout->addWidget(m_FileNameLabel, l_row++, 0, 1, -1, Qt::Alignment());
     m_Layout->addWidget(m_FileNameEdit, l_row++, 0, 1, -1, Qt::Alignment());
     m_Layout->addWidget(m_FilePathLabel, l_row++, 0, 1, -1, Qt::Alignment());
@@ -69,6 +73,23 @@ I_FileDestinationConfiguration::I_FileDestinationConfiguration(const QString& p_
             this, &I_FileDestinationConfiguration::OKPressed);
     connect(m_FilePathEdit, &QLineEdit::textEdited,
             this, &I_FileDestinationConfiguration::writtenPathChanged);
+}
+
+void I_FileDestinationConfiguration::addFirstField(const QString& p_Label, QWidget* p_Field)
+{
+    m_Layout->addWidget(new QLabel(p_Label), 1, 0, 1, -1, Qt::Alignment());
+    m_Layout->addWidget(p_Field, 2, 0, 1, -1, Qt::Alignment());
+
+    // It has been created last, but tab has to follow what is displayed
+    const QList<QWidget*> l_Order = { p_Field, m_FileNameEdit, m_FilePathEdit, m_TreeView, m_OKButton, m_CancelButton };
+    for( int i_widget = 1; i_widget < l_Order.count(); i_widget++ )
+    {
+        QWidget::setTabOrder(l_Order[i_widget - 1], l_Order[i_widget]);
+    }
+}
+void I_FileDestinationConfiguration::setExtension(const QString& p_Extension)
+{
+    m_Extension = p_Extension;
 }
 
 QString I_FileDestinationConfiguration::getFilePathAndName()

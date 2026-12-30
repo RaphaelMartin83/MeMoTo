@@ -92,12 +92,16 @@ bool MeMoToLoader::saveToFile(const QFile& p_File, const QJsonObject& p_Object)
     QByteArray l_Array;
     MeMoToLoader::JsonToArray(l_Object, l_Array);
 
+    return MeMoToLoader::saveToFile(p_File, l_Array);
+}
+bool MeMoToLoader::saveToFile(const QFile& p_File, const QByteArray& p_Content)
+{
     // Replaces the existing file only once everything has been written
     QSaveFile l_File(p_File.fileName());
     // Allows to save an existing file when its directory is read only
     l_File.setDirectWriteFallback(true);
     if( !l_File.open(QIODevice::WriteOnly | QIODevice::Text) ||
-        (l_Array.size() != l_File.write(l_Array)) ||
+        (p_Content.size() != l_File.write(p_Content)) ||
         !l_File.commit() )
     {
         ErrorDisplayer::displayError("File not saved!", l_File.fileName() + ": " + l_File.errorString());

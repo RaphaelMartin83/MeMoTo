@@ -12,6 +12,7 @@
 
 QString MeMoToApplication::sm_DefaultDiagram("");
 QString MeMoToApplication::sm_OutputString("");
+QString MeMoToApplication::sm_MermaidOutput("");
 QString MeMoToApplication::sm_FocusOn("");
 quint32 MeMoToApplication::sm_Period(60000);
 QString MeMoToApplication::sm_ServerIP("");
@@ -43,7 +44,7 @@ MeMoToApplication::MeMoToApplication(int& argc, char** argv):
 
 int MeMoToApplication::exec()
 {
-    if( ("" == MeMoToApplication::getPNGToCreate()) && !isServer() )
+    if( !isExportAsked() && !isServer() )
     {
         // Loading may have errors to display, before the window is created
         ConfigWidget::getInstance();
@@ -52,9 +53,9 @@ int MeMoToApplication::exec()
     createDiagrams();
     const bool l_isLoaded = loadFileIfNeeded();
 
-    if( "" != MeMoToApplication::getPNGToCreate() )
+    if( isExportAsked() )
     {
-        return l_isLoaded ? runPNGDump() : EXIT_FAILURE;
+        return l_isLoaded ? runExports() : EXIT_FAILURE;
     }
     if( isServer() )
     {
@@ -121,6 +122,16 @@ unsigned short MeMoToApplication::getDefaultDiagramID()
 const QString& MeMoToApplication::getPNGToCreate()
 {
     return sm_OutputString;
+}
+
+const QString& MeMoToApplication::getMermaidToCreate()
+{
+    return sm_MermaidOutput;
+}
+
+bool MeMoToApplication::isExportAsked()
+{
+    return ("" != getPNGToCreate()) || ("" != getMermaidToCreate());
 }
 
 const QString& MeMoToApplication::getServerIP()
@@ -271,6 +282,12 @@ void MeMoToApplication::createAndHandleArguments()
                                         "");
     l_Parser.addOption(l_SvgOutputOption);
 
+    QCommandLineOption l_MermaidOutputOption("output-mermaid",
+                                             "MeMoTo will output a mermaid file from the given memoto file, use default-diagram option to output needed diagram",
+                                             "Output mermaid file",
+                                             "");
+    l_Parser.addOption(l_MermaidOutputOption);
+
     QCommandLineOption l_DefaultDiagram("default-diagram",
                                         "MeMoTo will open on the given diagram, can be ClassDiagram or StateMachine",
                                         "Default diagram",
@@ -314,6 +331,7 @@ void MeMoToApplication::createAndHandleArguments()
 
     // Retrieve value arguments
     sm_OutputString = l_Parser.value(l_SvgOutputOption);
+    sm_MermaidOutput = l_Parser.value(l_MermaidOutputOption);
     sm_DefaultDiagram = l_Parser.value(l_DefaultDiagram);
     sm_FocusOn = l_Parser.value(l_FocusOption);
 
@@ -421,10 +439,23 @@ int MeMoToApplication::runAsGUI()
     return QApplication::exec();
 }
 
-int MeMoToApplication::runPNGDump()
+int MeMoToApplication::runExports()
 {
-    // Need to generate PNG file
-    return sm_Diagrams.at(getDefaultDiagramID())->printPressed(MeMoToApplication::getPNGToCreate());
+    I_DiagramContainer* l_Diagram = sm_Diagrams.at(getDefaultDiagramID());
+    int l_Ret = EXIT_SUCCESS;
+
+    if( "" != getMermaidToCreate() )
+    {
+        l_Ret = l_Diagram->exportToMermaid(getMermaidToCreate()) ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
+    if( "" != getPNGToCreate() )
+    {
+        // Need to generate PNG file
+        const int l_Printed = l_Diagram->printPressed(getPNGToCreate());
+        l_Ret = (EXIT_SUCCESS != l_Printed) ? l_Printed : l_Ret;
+    }
+
+    return l_Ret;
 }
 
 void MeMoToApplication::createDiagrams()

@@ -9,4 +9,5 @@ private slots:
     void toolBox();
     void startPosition();
     void roundTrip();
+    void mermaid();
 };

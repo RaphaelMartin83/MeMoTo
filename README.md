@@ -35,17 +35,28 @@ Let's assume you are developing a critical/complex system and need code to be ge
 - share with ctrl+space
 - open new diagram with ctrl+n
 - find into diagram with ctrl+f
-- print to svg with ctrl+p
+- export to svg or mermaid with ctrl+p
 
 ### MeMoTo can also be run with commands
 
 - --help
 - --version
 - --output-svg (headless print svg from diagram and close)
+- --output-mermaid (headless export to a [mermaid](https://mermaid.js.org) file from diagram and close)
 - --default-diagram (since a class can have multiple diagram types, opens MeMoTo on the desired diagram)
 - --focus-on (searchs for the first occurence of the given value and opens MeMoTo to quickly find something)
 
 Note: The sharing feature works like when hosting a videogame. The person with de best connection should be the one hosting if possible. Everybody shall be under the same subnet (VPN works).
+
+### Export to mermaid
+
+Class diagrams and state machines can be exported to mermaid. Mermaid computes its own layout and does not have everything, so:
+
+- Positions, sizes and paths are lost
+- Names of choices are not displayed, they are only in the identifiers
+- Stereotypes of transitions are not exported, as they are not displayed by MeMoTo either
+- Classes hiding their content are exported without it
+- Classes contained by another class are linked to it by a line named "contains"
 
 # How to add a diagram type
 
@@ -60,6 +71,7 @@ Note: The sharing feature works like when hosting a videogame. The person with d
 - Add the types of your items to ItemTypes and to DiagramModel::createItem, otherwise they are not loaded. DiagramModel is a whole diagram, without graphics
 - Engine is the base of the other folders and must not include them, except Model: it uses interfaces instead (checked by TestEngineDependencies)
 - You can create your tools and items implementing I_Tool and the item type you want
+- If mermaid has your type of diagram, inherit from I_MermaidExporter and implement toMermaid(), check StateMermaidExporter for an example. Mermaid only includes Model (checked by TestMermaidDependencies)
 - Plug your diagram into MeMoToApplication::createDiagrams() method, you're good to go!
 
 # How to build

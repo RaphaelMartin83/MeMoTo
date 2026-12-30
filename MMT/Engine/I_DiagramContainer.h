@@ -29,6 +29,8 @@ public:
     virtual unsigned int getDiagramMaxWidth() const = 0;
     virtual unsigned int getDiagramMaxHeight() const = 0;
     virtual QPoint getStartPosition() const = 0;
+    // The diagram in the mermaid language, empty if mermaid does not have this type of diagram
+    virtual QString toMermaid() const;
     QPoint getCurrentCursorPosition() const;
 
     void registerDiagramListener(I_DiagramListener* listener);
@@ -48,6 +50,8 @@ public:
     void deletePressed();
     void escapePressed();
     int printPressed(QString p_OutputFile);
+    // Returns false if the diagram can't be exported, the user is then told why
+    bool exportToMermaid(const QString& p_OutputFile) const;
     void copyPressed();
     void pastePressed();
     void selectToolByID(unsigned short p_ID);

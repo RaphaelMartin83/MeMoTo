@@ -92,3 +92,15 @@ void TestClassDiagramScene::roundTrip()
     QCOMPARE(diagram().toJson(), l_Json);
     diagram().clearAll();
 }
+
+void TestClassDiagramScene::mermaid()
+{
+    ClassGraphicsItem* l_Class = new ClassGraphicsItem(QPoint(1000, 1000), 200, 200);
+    l_Class->setName("Vehicle");
+    diagram().addContainer(l_Class);
+
+    const QString l_Mermaid = diagram().toMermaid();
+    QVERIFY(l_Mermaid.startsWith("classDiagram\n"));
+    QVERIFY(l_Mermaid.contains("class Vehicle\n"));
+    diagram().clearAll();
+}

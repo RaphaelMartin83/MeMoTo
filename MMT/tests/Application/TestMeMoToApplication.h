@@ -21,6 +21,9 @@ private slots:
     void closeAsked();
     void outputSvg_data();
     void outputSvg();
+    void outputMermaid_data();
+    void outputMermaid();
+    void outputMermaidAndSvg();
     void outputSvgWithoutDiagram_data();
     void outputSvgWithoutDiagram();
     void openInvalidFile_data();

@@ -1,3 +1,5 @@
+#include <Mermaid/StateMermaidExporter.h>
+
 #include "SMDiagramScene.h"
 
 static const unsigned int s_StateMachineSceneSize = 100000U; // Square
@@ -52,4 +54,8 @@ unsigned int SMDiagramScene::getDiagramMaxWidth() const
 unsigned int SMDiagramScene::getDiagramMaxHeight() const
 {
     return s_StateMachineSceneSize;
+}
+QString SMDiagramScene::toMermaid() const
+{
+    return StateMermaidExporter().toMermaid(this->getContentModel());
 }

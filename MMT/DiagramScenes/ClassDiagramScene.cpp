@@ -1,3 +1,5 @@
+#include <Mermaid/ClassMermaidExporter.h>
+
 #include "ClassDiagramScene.h"
 
 static const unsigned int s_ClassSceneSize = 100000U; // Square
@@ -53,4 +55,8 @@ unsigned int ClassDiagramScene::getDiagramMaxWidth() const
 unsigned int ClassDiagramScene::getDiagramMaxHeight() const
 {
     return s_ClassSceneSize;
+}
+QString ClassDiagramScene::toMermaid() const
+{
+    return ClassMermaidExporter().toMermaid(this->getContentModel());
 }

@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QtSvg/QSvgGenerator>
 
+#include <Engine/ErrorDisplayer.h>
 #include <Engine/I_ConfigurationDisplayer.h>
 #include <Engine/I_DiagramContainer.h>
 #include <Engine/MeMoToLoader.h>
@@ -211,6 +212,21 @@ int I_DiagramContainer::printPressed(QString p_OutputFile)
                              this->getDiagramMaxHeight()));
 
     return 0;
+}
+QString I_DiagramContainer::toMermaid() const
+{
+    return "";
+}
+bool I_DiagramContainer::exportToMermaid(const QString& p_OutputFile) const
+{
+    const QString l_Mermaid = this->toMermaid();
+    if( l_Mermaid.isEmpty() )
+    {
+        ErrorDisplayer::displayError("Not exported!", this->getSerializableName() + " does not exist in mermaid");
+        return false;
+    }
+
+    return MeMoToLoader::saveToFile(QFile(p_OutputFile), l_Mermaid.toUtf8());
 }
 void I_DiagramContainer::copyPressed()
 {

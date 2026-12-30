@@ -1,6 +1,6 @@
-#include <TestPrintImageConfiguration.h>
+#include <TestExportConfiguration.h>
 
-#include <ConfigurationContexts/PrintImageConfiguration.h>
+#include <ConfigurationContexts/ExportConfiguration.h>
 
 #include <tests/stubs/CommonGraphics/ConfigLineEditStub.h>
 #include <tests/stubs/MeMoToApplicationStub.h>
@@ -8,21 +8,55 @@
 
 #include <QTemporaryDir>
 
-QTEST_MAIN(TestPrintImageConfiguration)
+QTEST_MAIN(TestExportConfiguration)
 
-void TestPrintImageConfiguration::filePathAndName()
+void TestExportConfiguration::filePathAndName()
 {
-    PrintImageConfiguration l_Config;
+    ExportConfiguration l_Config;
     l_Config.setPath("/some/where");
     l_Config.setFileName("MyClass");
 
     QCOMPARE(l_Config.getFilePathAndName(), QString("/some/where") + QDir::separator() + "MyClass.svg");
 }
 
-void TestPrintImageConfiguration::ok()
+void TestExportConfiguration::formats_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<ExportFormat>("format");
+    QTest::addColumn<QString>("file");
+    QTest::newRow("mermaid") << "mermaid" << ExportFormat::MERMAID << "MyClass.mmd";
+    QTest::newRow("svg") << "svg" << ExportFormat::SVG << "MyClass.svg";
+}
+void TestExportConfiguration::formats()
+{
+    QFETCH(QString, text);
+    QFETCH(ExportFormat, format);
+    QFETCH(QString, file);
+
+    QTemporaryDir l_Dir;
+    ExportConfiguration l_Config;
+    l_Config.registerConfigListener(this);
+    l_Config.setPath(l_Dir.path());
+    l_Config.setFileName("MyClass");
+    QComboBox* l_Formats = findUnderLabel<QComboBox>(l_Config, "Format:");
+    QVERIFY(nullptr != l_Formats);
+    QCOMPARE(l_Formats->count(), 2);
+    QCOMPARE(l_Formats->currentText(), QString("svg"));
+    m_Selected.clear();
+
+    // Going through the other one: the extension has to follow
+    l_Formats->setCurrentText("mermaid");
+    l_Formats->setCurrentText(text);
+    findButton(l_Config, "OK")->click();
+
+    QCOMPARE(m_Selected, QStringList(l_Dir.path() + QDir::separator() + file));
+    QVERIFY(format == m_Format);
+}
+
+void TestExportConfiguration::ok()
 {
     QTemporaryDir l_Dir;
-    PrintImageConfiguration l_Config;
+    ExportConfiguration l_Config;
     l_Config.registerConfigListener(this);
     l_Config.setPath(l_Dir.path());
     l_Config.setFileName("MyClass");
@@ -35,10 +69,10 @@ void TestPrintImageConfiguration::ok()
     QCOMPARE(m_Selected, QStringList() << l_Expected << l_Expected);
 }
 
-void TestPrintImageConfiguration::okWithMissingFolder()
+void TestExportConfiguration::okWithMissingFolder()
 {
     QTemporaryDir l_Dir;
-    PrintImageConfiguration l_Config;
+    ExportConfiguration l_Config;
     l_Config.registerConfigListener(this);
     l_Config.setPath(l_Dir.filePath("missing"));
     m_Selected.clear();
@@ -48,9 +82,9 @@ void TestPrintImageConfiguration::okWithMissingFolder()
     QVERIFY(m_Selected.isEmpty());
 }
 
-void TestPrintImageConfiguration::cancel()
+void TestExportConfiguration::cancel()
 {
-    PrintImageConfiguration l_Config;
+    ExportConfiguration l_Config;
     l_Config.registerConfigListener(this);
     m_cancelCount = 0U;
 
@@ -60,20 +94,20 @@ void TestPrintImageConfiguration::cancel()
     QCOMPARE(m_cancelCount, 2U);
 }
 
-void TestPrintImageConfiguration::noListener()
+void TestExportConfiguration::noListener()
 {
     QTemporaryDir l_Dir;
-    PrintImageConfiguration l_Config;
+    ExportConfiguration l_Config;
     l_Config.setPath(l_Dir.path());
 
     l_Config.OKPressed();
     l_Config.CancelPressed();
 }
 
-void TestPrintImageConfiguration::writtenPath()
+void TestExportConfiguration::writtenPath()
 {
     QTemporaryDir l_Dir;
-    PrintImageConfiguration l_Config;
+    ExportConfiguration l_Config;
     QLineEdit* l_PathEdit = findUnderLabel<QLineEdit>(l_Config, "Path:");
 
     // The user is warned when the folder does not exist
@@ -91,10 +125,10 @@ void TestPrintImageConfiguration::writtenPath()
     QCOMPARE(l_Model->filePath(l_Tree->currentIndex()), l_Dir.path());
 }
 
-void TestPrintImageConfiguration::selectedPath()
+void TestExportConfiguration::selectedPath()
 {
     QTemporaryDir l_Dir;
-    PrintImageConfiguration l_Config;
+    ExportConfiguration l_Config;
     QTreeView* l_Tree = l_Config.findChild<QTreeView*>();
     QFileSystemModel* l_Model = static_cast<QFileSystemModel*>(l_Tree->model());
 
@@ -103,9 +137,18 @@ void TestPrintImageConfiguration::selectedPath()
     QCOMPARE(findUnderLabel<QLineEdit>(l_Config, "Path:")->text(), l_Dir.path());
 }
 
-void TestPrintImageConfiguration::focus()
+void TestExportConfiguration::focus()
 {
-    PrintImageConfiguration l_Config;
+    ExportConfiguration l_Config;
     l_Config.setFocusOnFirstZone();
     QCOMPARE(l_Config.focusWidget(), findUnderLabel<QLineEdit>(l_Config, "Name: (without extension)"));
+}
+
+void TestExportConfiguration::tabOrder()
+{
+    ExportConfiguration l_Config;
+    QLineEdit* l_Name = findUnderLabel<QLineEdit>(l_Config, "Name: (without extension)");
+    QCOMPARE(nextWithTab(findUnderLabel<QComboBox>(l_Config, "Format:")), l_Name);
+    QCOMPARE(nextWithTab(l_Name), findUnderLabel<QLineEdit>(l_Config, "Path:"));
+    QCOMPARE(nextWithTab(findButton(l_Config, "OK")), findButton(l_Config, "Cancel"));
 }

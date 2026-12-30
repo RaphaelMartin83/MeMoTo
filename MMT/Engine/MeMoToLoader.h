@@ -17,6 +17,7 @@ public:
 
     // On failure: displays the error, returns false and leaves the existing file untouched
     static bool saveToFile(const QFile& p_File, const QJsonObject& p_Object);
+    static bool saveToFile(const QFile& p_File, const QByteArray& p_Content);
     static void JsonToArray(const QJsonObject& p_Json, QByteArray& p_rArray);
 };
 

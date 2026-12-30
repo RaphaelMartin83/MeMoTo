@@ -346,6 +346,44 @@ void TestMeMoToApplication::outputSvg()
     QCOMPARE(0 == l_exitCode, success);
 }
 
+void TestMeMoToApplication::outputMermaid_data()
+{
+    QTest::addColumn<QString>("output");
+    QTest::addColumn<bool>("success");
+    QTest::newRow("valid") << "diagram.mmd" << true;
+    QTest::newRow("cannot be written") << "missing/diagram.mmd" << false;
+}
+void TestMeMoToApplication::outputMermaid()
+{
+    QFETCH(QString, output);
+    QFETCH(bool, success);
+
+    QByteArray l_Text;
+    const int l_exitCode = run(QStringList() << "--default-diagram" << "StateMachine"
+                               << "--output-mermaid" << s_Dir->filePath(output) << filePath(), &l_Text);
+
+    QFile l_File(s_Dir->filePath(output));
+    QCOMPARE(l_File.open(QIODevice::ReadOnly), success);
+    const QByteArray l_Content = l_File.isOpen() ? l_File.readAll() : "";
+    QCOMPARE(l_Content.startsWith("stateDiagram-v2\n"), success);
+    QCOMPARE(l_Content.contains("\"Running\""), success);
+    QCOMPARE(l_exitCode, success ? EXIT_SUCCESS : EXIT_FAILURE);
+    QCOMPARE(l_Text.contains("File not saved!"), !success);
+}
+void TestMeMoToApplication::outputMermaidAndSvg()
+{
+    const QString l_Mermaid = s_Dir->filePath("both.mmd");
+    const QString l_Svg = s_Dir->filePath("both.svg");
+
+    QCOMPARE(run(QStringList() << "--output-mermaid" << l_Mermaid << "--output-svg" << l_Svg << filePath()), EXIT_SUCCESS);
+    QVERIFY(QFile::exists(l_Mermaid));
+    QVERIFY(QFile::exists(l_Svg));
+
+    // A failure is not hidden by the other output
+    QCOMPARE(run(QStringList() << "--output-mermaid" << s_Dir->filePath("missing/both.mmd")
+                 << "--output-svg" << l_Svg << filePath()), EXIT_FAILURE);
+}
+
 void TestMeMoToApplication::outputSvgWithoutDiagram_data()
 {
     addInvalidFiles();

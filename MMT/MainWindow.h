@@ -18,14 +18,15 @@
 #include <Engine/I_SaveFileConfigurationListener.h>
 #include <Engine/I_LoadFileConfigurationListener.h>
 #include <Engine/I_CloseWithoutSavingConfigurationListener.h>
-#include <Engine/I_PrintImageConfigurationListener.h>
+#include <Engine/I_ExportConfigurationListener.h>
 #include <Engine/I_FileManager.h>
+
 
 class MainWindow : public QMainWindow,
         public I_SaveFileConfigurationListener,
         public I_LoadFileConfigurationListener,
         public I_CloseWithoutSavingConfigurationListener,
-        public I_PrintImageConfigurationListener
+        public I_ExportConfigurationListener
 {
     Q_OBJECT
 
@@ -66,9 +67,9 @@ public:
     void saveBeforeClosing();
     void closeAndDropChanges();
 
-    // I_PrintImageConfigurationListener
-    void imageSelectedForPrinting(QString p_File);
-    void imagePrintingCanceled();
+    // I_ExportConfigurationListener
+    void fileSelectedForExport(ExportFormat p_Format, QString p_File);
+    void exportCanceled();
 
 private slots:
     void NextButtonPressed();
@@ -86,7 +87,7 @@ private slots:
     void pasteMenuClicked();
     void shareMenuClicked();
     void findMenuClicked();
-    void printMenuClicked();
+    void exportMenuClicked();
 
 public slots:
     void closeEvent(QCloseEvent* p_event) override;

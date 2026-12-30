@@ -92,3 +92,15 @@ void TestSMDiagramScene::roundTrip()
     QCOMPARE(diagram().toJson(), l_Json);
     diagram().clearAll();
 }
+
+void TestSMDiagramScene::mermaid()
+{
+    StateGraphicsItem* l_State = new StateGraphicsItem(QPoint(1000, 1000), 200, 200);
+    l_State->setName("Idle");
+    diagram().addContainer(l_State);
+
+    const QString l_Mermaid = diagram().toMermaid();
+    QVERIFY(l_Mermaid.startsWith("stateDiagram-v2\n"));
+    QVERIFY(l_Mermaid.contains("state \"Idle\" as Idle\n"));
+    diagram().clearAll();
+}

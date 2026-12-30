@@ -32,6 +32,9 @@ public:
     static const QString& getDefaultDiagram();
     static unsigned short getDefaultDiagramID();
     static const QString& getPNGToCreate();
+    static const QString& getMermaidToCreate();
+    // The application only writes files, without any window
+    static bool isExportAsked();
     static const QString& getServerIP();
     static const quint16& getServerPort();
     static const quint16& getCollaborativePort();
@@ -67,11 +70,12 @@ private:
     // All return the exit code of the application
     static int runAsServer();
     int runAsGUI();
-    static int runPNGDump();
+    static int runExports();
     void createDiagrams();
     void initWindow();
 
     static QString sm_OutputString;
+    static QString sm_MermaidOutput;
     static QString sm_DefaultDiagram;
     static QString sm_FocusOn;
     static quint32 sm_Period;

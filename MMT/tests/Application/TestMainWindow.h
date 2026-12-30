@@ -10,8 +10,9 @@ private slots:
     void cleanupTestCase();
     void drop();
     void title();
-    void print();
-    void printKnownFile();
+    void exportToSvg();
+    void exportKnownFile();
+    void exportToMermaid();
     void switchDiagram();
     void switchDiagramKeys_data();
     void switchDiagramKeys();

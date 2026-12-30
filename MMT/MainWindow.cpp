@@ -7,6 +7,7 @@
 #include <QStandardPaths>
 #include <QMimeData>
 
+#include <Engine/ErrorDisplayer.h>
 #include <Engine/DiagramGraphicsView.h>
 #include <Engine/InstanceLauncher.h>
 #include <Engine/I_FileManager.h>
@@ -16,7 +17,7 @@
 #include <ConfigurationContexts/SaveFileConfiguration.h>
 #include <ConfigurationContexts/LoadFileConfiguration.h>
 #include <ConfigurationContexts/CloseWithoutSavingConfiguration.h>
-#include <ConfigurationContexts/PrintImageConfiguration.h>
+#include <ConfigurationContexts/ExportConfiguration.h>
 #include <ConfigurationContexts/FindConfiguration.h>
 
 #include <Sharing/SharingManager.h>
@@ -32,7 +33,7 @@ static const char* s_ProgramName = "MeMoTo";
 static SaveFileConfiguration* s_SaveFileConfiguration = nullptr;
 static LoadFileConfiguration* s_LoadFileConfiguration = nullptr;
 static CloseWithoutSavingConfiguration* s_CloseConfiguration = nullptr;
-static PrintImageConfiguration* s_PrintImageConfiguration = nullptr;
+static ExportConfiguration* s_ExportConfiguration = nullptr;
 static FindConfiguration* s_FindConfiguration = nullptr;
 
 MainWindow::MainWindow(QWidget *parent)
@@ -192,14 +193,22 @@ void MainWindow::closeAndDropChanges()
     m_Listener->closeAsked();
 }
 
-void MainWindow::imageSelectedForPrinting(QString p_File)
+void MainWindow::fileSelectedForExport(ExportFormat p_Format, QString p_File)
 {
-    Q_ASSERT(nullptr != m_FileManager);
-    m_Diagrams[m_CurrentDiagramID]->printPressed(p_File);
-
+    // Closed first: there may be an error to display
     ConfigWidget::close();
+
+    I_DiagramContainer* l_Diagram = this->getCurrentDiagram();
+    if( ExportFormat::MERMAID == p_Format )
+    {
+        l_Diagram->exportToMermaid(p_File);
+    }
+    else if( EXIT_SUCCESS != l_Diagram->printPressed(p_File) )
+    {
+        ErrorDisplayer::displayError("File not saved!", p_File + " could not be written");
+    }
 }
-void MainWindow::imagePrintingCanceled()
+void MainWindow::exportCanceled()
 {
     ConfigWidget::close();
 }
@@ -268,27 +277,27 @@ void MainWindow::findMenuClicked()
 {
     this->findPressed();
 }
-void MainWindow::printMenuClicked()
+void MainWindow::exportMenuClicked()
 {
     Q_ASSERT(nullptr != m_FileManager);
 
-    // Open print configuration
-    if( nullptr == s_PrintImageConfiguration )
+    // Open export configuration
+    if( nullptr == s_ExportConfiguration )
     {
-        s_PrintImageConfiguration = new PrintImageConfiguration();
-        s_PrintImageConfiguration->registerConfigListener(this);
+        s_ExportConfiguration = new ExportConfiguration();
+        s_ExportConfiguration->registerConfigListener(this);
     }
 
-    QString l_ImageName = this->getCurrentDiagram()->getDiagramString();
+    // Propose to write next to the file of the diagram
+    QString l_Name = this->getCurrentDiagram()->getDiagramString();
     if( "" != m_FileManager->getFileName() )
     {
-        // Proposes to write the image next to the diagram
         const QFileInfo l_FileInfo(m_FileManager->getFileName());
-        l_ImageName = l_FileInfo.completeBaseName() + l_ImageName;
-        s_PrintImageConfiguration->setPath(l_FileInfo.absolutePath());
+        l_Name = l_FileInfo.completeBaseName() + l_Name;
+        s_ExportConfiguration->setPath(l_FileInfo.absolutePath());
     }
-    s_PrintImageConfiguration->setFileName(l_ImageName);
-    ConfigWidget::open(s_PrintImageConfiguration);
+    s_ExportConfiguration->setFileName(l_Name);
+    ConfigWidget::open(s_ExportConfiguration);
 }
 
 void MainWindow::closeEvent(QCloseEvent* p_event)
@@ -371,7 +380,7 @@ void MainWindow::initGUI(const QIcon& logo)
     l_ActionsListEdit.append(new QAction("Paste"));
     l_ActionsListEdit.append(new QAction("Share"));
     l_ActionsListEdit.append(new QAction("Find"));
-    l_ActionsListEdit.append(new QAction("Print"));;
+    l_ActionsListEdit.append(new QAction("Export..."));
     m_EditMenu->addActions(l_ActionsListEdit);
     m_MenuBar->addMenu(m_FileMenu);
     m_MenuBar->addMenu(m_EditMenu);
@@ -391,7 +400,7 @@ void MainWindow::initGUI(const QIcon& logo)
     connect(m_EditMenu->actions().at(3), &QAction::triggered, this, &MainWindow::pasteMenuClicked);
     connect(m_EditMenu->actions().at(4), &QAction::triggered, this, &MainWindow::shareMenuClicked);
     connect(m_EditMenu->actions().at(5), &QAction::triggered, this, &MainWindow::findMenuClicked);
-    connect(m_EditMenu->actions().at(6), &QAction::triggered, this, &MainWindow::printMenuClicked);
+    connect(m_EditMenu->actions().at(6), &QAction::triggered, this, &MainWindow::exportMenuClicked);
 }
 void MainWindow::updateTitle()
 {
@@ -586,7 +595,7 @@ void MainWindow::keyPressEvent(QKeyEvent* p_Event)
     }
     else if( p_Event->matches(QKeySequence::Print) )
     {
-        this->printMenuClicked();
+        this->exportMenuClicked();
     }
     else if( p_Event->matches(QKeySequence::Copy) )
     {

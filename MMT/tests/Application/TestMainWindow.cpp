@@ -6,11 +6,12 @@
 
 #include <CommonGraphics/ConfigWidget.h>
 #include <ConfigurationContexts/CloseWithoutSavingConfiguration.h>
+#include <ConfigurationContexts/ExportConfiguration.h>
 #include <ConfigurationContexts/FindConfiguration.h>
 #include <ConfigurationContexts/LoadFileConfiguration.h>
-#include <ConfigurationContexts/PrintImageConfiguration.h>
 #include <ConfigurationContexts/SaveFileConfiguration.h>
 #include <ConfigurationContexts/SharingConfiguration.h>
+#include <Engine/ErrorDisplayer.h>
 #include <MainWindow.h>
 #include <ToolBoxScenes/ClassToolBoxScene.h>
 #include <ToolBoxScenes/SMToolBoxScene.h>
@@ -47,6 +48,7 @@ public:
 class FirstDiagram: public FakeDiagram<SMToolBoxScene>
 {
     virtual QString getDiagramString() { return "First"; }
+    virtual QString toMermaid() const { return "first diagram"; }
 };
 class SecondDiagram: public FakeDiagram<ClassToolBoxScene>
 {
@@ -142,37 +144,75 @@ void TestMainWindow::title()
     QCOMPARE(s_Window->windowTitle(), "MeMoTo on .." + QString(100, 'b') + " (First)");
 }
 
-void TestMainWindow::print()
+void TestMainWindow::exportToSvg()
 {
     // The save configuration has been opened before
     triggerMenu("Save");
     s_Window->fileSavingCanceled();
 
     QTemporaryDir l_Dir;
-    triggerMenu("Print");
-    PrintImageConfiguration* l_Config = opened<PrintImageConfiguration>();
+    triggerMenu("Export...");
+    ExportConfiguration* l_Config = opened<ExportConfiguration>();
     QVERIFY(nullptr != l_Config);
     QVERIFY(l_Config->getFilePathAndName().contains("First"));
 
-    s_Window->imagePrintingCanceled();
-    QVERIFY(nullptr == opened<PrintImageConfiguration>());
+    s_Window->exportCanceled();
+    QVERIFY(nullptr == opened<ExportConfiguration>());
 
     pressShortcut(QKeySequence::Print);
-    QVERIFY(nullptr != opened<PrintImageConfiguration>());
-    s_Window->imageSelectedForPrinting(l_Dir.filePath("diagram.svg"));
-    QVERIFY(nullptr == opened<PrintImageConfiguration>());
+    QVERIFY(nullptr != opened<ExportConfiguration>());
+    s_Window->fileSelectedForExport(ExportFormat::SVG, l_Dir.filePath("diagram.svg"));
+    QVERIFY(nullptr == opened<ExportConfiguration>());
     QVERIFY(QFile::exists(l_Dir.filePath("diagram.svg")));
+
+    // The user is told when it fails
+    s_Window->fileSelectedForExport(ExportFormat::SVG, l_Dir.filePath("missing/diagram.svg"));
+    QVERIFY(nullptr != opened<ErrorDisplayer>());
 }
 
-void TestMainWindow::printKnownFile()
+void TestMainWindow::exportKnownFile()
 {
     // Image is proposed next to the diagram, which is not saved
     s_FileManager.m_FileName = "/some/where/diagram.memoto";
-    triggerMenu("Print");
-    PrintImageConfiguration* l_Config = opened<PrintImageConfiguration>();
+    triggerMenu("Export...");
+    ExportConfiguration* l_Config = opened<ExportConfiguration>();
     QVERIFY(nullptr != l_Config);
     QCOMPARE(QDir::cleanPath(l_Config->getFilePathAndName()), QDir::cleanPath(QDir("/some/where").absoluteFilePath("diagramFirst.svg")));
     QCOMPARE(s_FileManager.m_saveCount, 0U);
+}
+
+void TestMainWindow::exportToMermaid()
+{
+    QTemporaryDir l_Dir;
+    s_FileManager.m_FileName = l_Dir.filePath("diagram.memoto");
+    triggerMenu("Export...");
+    ExportConfiguration* l_Config = opened<ExportConfiguration>();
+    QVERIFY(nullptr != l_Config);
+    QComboBox* l_Formats = findUnderLabel<QComboBox>(*l_Config, "Format:");
+    l_Formats->setCurrentText("mermaid");
+    const QString l_File = l_Dir.filePath("diagramFirst.mmd");
+    QCOMPARE(QDir::cleanPath(l_Config->getFilePathAndName()), QDir::cleanPath(l_File));
+
+    findButton(*l_Config, "Cancel")->click();
+    QVERIFY(nullptr == opened<QWidget>());
+    QVERIFY(!QFile::exists(l_File));
+
+    triggerMenu("Export...");
+    findButton(*l_Config, "OK")->click();
+    QVERIFY(nullptr == opened<QWidget>());
+    QFile l_Exported(l_File);
+    QVERIFY(l_Exported.open(QIODevice::ReadOnly));
+    QCOMPARE(l_Exported.readAll(), QByteArray("first diagram"));
+
+    // This one does not exist in mermaid: the user is told
+    s_Window->switchToContext(1U);
+    triggerMenu("Export...");
+    findButton(*l_Config, "OK")->click();
+    QVERIFY(nullptr != opened<ErrorDisplayer>());
+    QVERIFY(!QFile::exists(l_Dir.filePath("diagramSecond.mmd")));
+
+    // The form is the same for all the tests
+    l_Formats->setCurrentText("svg");
 }
 
 void TestMainWindow::switchDiagram()

@@ -29,7 +29,9 @@ public:
     virtual unsigned int getDiagramMaxHeight() const { return 10000U; }
     virtual QPoint getStartPosition() const { return QPoint(5000, 5000); }
     virtual QString getSerializableName() const { return "FakeDiagram"; }
+    virtual QString toMermaid() const { return m_Mermaid; }
 
+    QString m_Mermaid; // Not supported by default
     unsigned int m_changedCount = 0U;
     unsigned int m_restoredCount = 0U;
 

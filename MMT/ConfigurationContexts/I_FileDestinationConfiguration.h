@@ -42,6 +42,10 @@ public slots:
     void writtenPathChanged();
 
 protected:
+    // Adds a field before the name and the path
+    void addFirstField(const QString& p_Label, QWidget* p_Field);
+    void setExtension(const QString& p_Extension);
+
     virtual void destinationSelected(const QString& p_File) = 0;
     virtual void destinationCanceled() = 0;
 

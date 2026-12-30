@@ -35,5 +35,7 @@ private slots:
     void focusOnItem_data();
     void focusOnItem();
     void focusAnywhere();
+    void exportToMermaid_data();
+    void exportToMermaid();
     void clear();
 };

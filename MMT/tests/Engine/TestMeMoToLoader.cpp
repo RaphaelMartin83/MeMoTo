@@ -143,6 +143,21 @@ void TestMeMoToLoader::saveFailure()
     QVERIFY(ErrorDisplayer_lastText.startsWith(l_File.fileName()));
 }
 
+void TestMeMoToLoader::saveContent()
+{
+    QTemporaryDir l_Dir;
+    QFile l_File(l_Dir.filePath("sample.txt"));
+
+    // Written as is, replacing what was there
+    QVERIFY(MeMoToLoader::saveToFile(l_File, QByteArray("a long first content")));
+    QVERIFY(MeMoToLoader::saveToFile(l_File, QByteArray("second\n")));
+    QCOMPARE(read(l_File.fileName()), QByteArray("second\n"));
+
+    QFile l_Missing(l_Dir.filePath("missing/sample.txt"));
+    QVERIFY(!MeMoToLoader::saveToFile(l_Missing, QByteArray("content")));
+    QCOMPARE(ErrorDisplayer_count, 1U);
+}
+
 void TestMeMoToLoader::versionIsWritten()
 {
     QTemporaryDir l_Dir;
