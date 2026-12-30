@@ -3,7 +3,7 @@
 
 #include <QPoint>
 
-#include "ConnectionDefinitions.h"
+#include <Model/ConnectionDefinitions.h>
 
 // A point of a connectable where connectors can be plugged
 class I_ConnectionHandle

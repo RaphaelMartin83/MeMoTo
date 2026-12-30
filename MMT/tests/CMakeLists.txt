@@ -3,6 +3,7 @@ include(MeMoToTests.cmake)
 add_subdirectory(stubs/)
 add_subdirectory(product/)
 
+add_subdirectory(Model)
 add_subdirectory(Engine)
 add_subdirectory(CommonGraphics)
 add_subdirectory(ConfigurationContexts)

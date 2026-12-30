@@ -1,7 +1,7 @@
 #include <QBrush>
 
 #include <Engine/I_Connectable.h>
-#include <Engine/ConnectionDefinitions.h>
+#include <Model/ConnectionDefinitions.h>
 
 #include <CommonGraphics/HandleGraphicsItem.h>
 

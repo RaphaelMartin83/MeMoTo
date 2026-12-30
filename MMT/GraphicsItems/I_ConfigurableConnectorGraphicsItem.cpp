@@ -7,8 +7,9 @@ I_ConfigurableConnectorGraphicsItem::I_ConfigurableConnectorGraphicsItem(
             const I_Connectable* p_ConnectTo,
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
-            I_ConnectableContainer* p_Container):
-    GraphicConnector(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container)
+            I_ConnectableContainer* p_Container,
+            ConnectorModel* p_Model):
+    GraphicConnector(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_Model)
 {
 }
 
@@ -18,15 +19,17 @@ I_ConfigurableConnectorGraphicsItem::I_ConfigurableConnectorGraphicsItem(
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
-            const QList<QPoint>& p_ForcedPath):
-    GraphicConnector(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath)
+            const QList<QPoint>& p_ForcedPath,
+            ConnectorModel* p_Model):
+    GraphicConnector(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, p_Model)
 {
 }
 
 I_ConfigurableConnectorGraphicsItem::I_ConfigurableConnectorGraphicsItem(
             const QJsonObject& p_JsonObject,
-            I_ConnectableContainer* p_Container):
-    GraphicConnector(p_JsonObject, p_Container)
+            I_ConnectableContainer* p_Container,
+            ConnectorModel* p_Model):
+    GraphicConnector(p_JsonObject, p_Container, p_Model)
 {
 }
 

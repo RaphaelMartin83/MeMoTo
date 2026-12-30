@@ -9,13 +9,15 @@
 
 #include <CommonGraphics/HandleGraphicsItem.h>
 
+#include <Model/CircleStateModel.h>
+
 // A state which is only a circle, without any content
 class I_CircleStateGraphicsItem:
         public I_Connectable
 {
 public:
-    I_CircleStateGraphicsItem(const QPoint& p_Pos, Qt::GlobalColor p_Color);
-    I_CircleStateGraphicsItem(const QJsonObject& p_JsonObject, Qt::GlobalColor p_Color);
+    I_CircleStateGraphicsItem(const QPoint& p_Pos, Qt::GlobalColor p_Color, CircleStateModel* p_Model);
+    I_CircleStateGraphicsItem(const QJsonObject& p_JsonObject, Qt::GlobalColor p_Color, CircleStateModel* p_Model);
     ~I_CircleStateGraphicsItem();
 
     void setDiameter(unsigned short p_Diameter);
@@ -42,7 +44,6 @@ public:
     virtual QString getConnectableName() const;
 
     // I_Serializable
-    virtual QJsonObject toJson() const;
     void fromJson(const QJsonObject& p_Json);
 
 private:
@@ -53,7 +54,8 @@ private:
     void selectHandlesOnSide(eConnectDirection p_Side);
     void resizeTo(QPoint p_Pos);
 
-    unsigned short m_Diameter;
+    // Belongs to I_GraphicsItem
+    CircleStateModel* m_Model;
 
     bool m_isFullySelected;
     eConnectDirection m_SelectedHandlesDirection;

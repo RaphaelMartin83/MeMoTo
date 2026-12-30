@@ -114,7 +114,9 @@ void TestEntryStateGraphicsItem::json()
     EntryStateGraphicsItem l_Item(QPoint(1000, 1000));
     l_Item.select(QPoint(960, 1000));
     l_Item.move(QPoint(900, 1000));
-    const QJsonObject l_Json = l_Item.toJson();
+    QJsonObject l_Json = l_Item.toJson();
+    // It can not be set from the interface, but it shall not be lost
+    l_Json["Name"] = "Start";
 
     EntryStateGraphicsItem l_Created(l_Json);
     EntryStateGraphicsItem l_Loaded(QPoint(0, 0));

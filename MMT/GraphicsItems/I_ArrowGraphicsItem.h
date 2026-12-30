@@ -14,6 +14,7 @@ public:
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
+            ConnectorModel* p_Model,
             Qt::PenStyle p_LineStyle = Qt::SolidLine);
     I_ArrowGraphicsItem(
             const I_Connectable* p_ConnectFrom,
@@ -22,9 +23,11 @@ public:
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath,
+            ConnectorModel* p_Model,
             Qt::PenStyle p_LineStyle = Qt::SolidLine);
     I_ArrowGraphicsItem(const QJsonObject& p_JsonObject,
             I_ConnectableContainer* p_Container,
+            ConnectorModel* p_Model,
             Qt::PenStyle p_LineStyle = Qt::SolidLine);
 
     // I_Selectable

@@ -10,7 +10,7 @@
 
 #include "I_Selectable.h"
 
-#include "ConnectionDefinitions.h"
+#include <Model/ConnectionDefinitions.h>
 #include "I_ConnectionHandle.h"
 
 static const unsigned short CONNECTION_MAGNETIC_SELECTION_MIN_DIST = 50U;
@@ -18,13 +18,13 @@ static const unsigned short CONNECTION_MAGNETIC_SELECTION_MIN_DIST = 50U;
 class I_Connectable: public I_Selectable
 {
 public:
-    I_Connectable(const QPoint& p_Pos):
-        I_Selectable(p_Pos)
+    I_Connectable(const QPoint& p_Pos, ItemModel* p_Model = nullptr):
+        I_Selectable(p_Pos, false, p_Model)
     {
 
     }
-    I_Connectable(const QJsonObject& p_Json):
-        I_Selectable(p_Json)
+    I_Connectable(const QJsonObject& p_Json, ItemModel* p_Model = nullptr):
+        I_Selectable(p_Json, p_Model)
     {
 
     }

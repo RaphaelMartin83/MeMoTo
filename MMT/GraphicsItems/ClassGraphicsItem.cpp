@@ -7,8 +7,9 @@
 
 #include "ClassGraphicsItem.h"
 
-static const char* CLASS_CONNECTABLE_NAME = "Class";
-const char* ClassGraphicsItem::SERIALIZABLE_NAME = "Classes";
+#include <Model/ItemTypes.h>
+
+const char* ClassGraphicsItem::SERIALIZABLE_NAME = ItemTypes::CLASS;
 
 ClassGraphicsItem::ClassGraphicsItem(const QPoint& p_Pos,
                             unsigned short p_Width,
@@ -89,7 +90,7 @@ void ClassGraphicsItem::applyConfiguration()
 
 QString ClassGraphicsItem::getConnectableType() const
 {
-    return CLASS_CONNECTABLE_NAME;
+    return ConnectableTypes::CLASS;
 }
 
 QString ClassGraphicsItem::getSerializableName() const

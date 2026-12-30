@@ -8,9 +8,11 @@
 
 #include <ConfigurationContexts/TransitionConfiguration.h>
 
+#include <Model/ItemTypes.h>
+
 static const float TRANSITION_LABEL_STRING_SIZE_FACTOR = 2.0F;
 
-const char* TransitionGraphicsItem::SERIALIZABLE_NAME = "Transitions";
+const char* TransitionGraphicsItem::SERIALIZABLE_NAME = ItemTypes::TRANSITION;
 
 TransitionGraphicsItem::TransitionGraphicsItem(
             const I_Connectable* p_ConnectFrom,
@@ -18,11 +20,8 @@ TransitionGraphicsItem::TransitionGraphicsItem(
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container):
-    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container)
-  , m_Guard()
-  , m_Event()
-  , m_Action()
-  , m_Stereotype()
+    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, new TransitionModel())
+  , m_Model(this->getModelAs<TransitionModel>())
   , m_LabelPosition()
   , m_LabelWidth()
   , m_Text(nullptr)
@@ -41,11 +40,8 @@ TransitionGraphicsItem::TransitionGraphicsItem(
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath):
-    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath)
-  , m_Guard()
-  , m_Event()
-  , m_Action()
-  , m_Stereotype()
+    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, new TransitionModel())
+  , m_Model(this->getModelAs<TransitionModel>())
   , m_LabelPosition()
   , m_LabelWidth()
   , m_Text(nullptr)
@@ -59,7 +55,8 @@ TransitionGraphicsItem::TransitionGraphicsItem(
 }
 TransitionGraphicsItem::TransitionGraphicsItem(const QJsonObject& p_JsonObject,
                                                I_ConnectableContainer* p_Container):
-    I_ArrowGraphicsItem(p_JsonObject, p_Container)
+    I_ArrowGraphicsItem(p_JsonObject, p_Container, new TransitionModel())
+  , m_Model(this->getModelAs<TransitionModel>())
   , m_LabelPosition()
   , m_LabelWidth()
   , m_Text(nullptr)
@@ -82,42 +79,42 @@ TransitionGraphicsItem::~TransitionGraphicsItem()
 
 void TransitionGraphicsItem::setEvent(const QString& p_Event)
 {
-    m_Event = p_Event;
+    m_Model->m_Event = p_Event;
     this->refreshDisplay();
 }
 const QString& TransitionGraphicsItem::getEvent() const
 {
-    return m_Event;
+    return m_Model->m_Event;
 }
 
 void TransitionGraphicsItem::setAction(const QString& p_Action)
 {
-    m_Action = p_Action;
+    m_Model->m_Action = p_Action;
     this->refreshDisplay();
 }
 const QString& TransitionGraphicsItem::getAction() const
 {
-    return m_Action;
+    return m_Model->m_Action;
 }
 
 void TransitionGraphicsItem::setGuard(const QString& p_Guard)
 {
-    m_Guard = p_Guard;
+    m_Model->m_Guard = p_Guard;
     this->refreshDisplay();
 }
 const QString& TransitionGraphicsItem::getGuard() const
 {
-    return m_Guard;
+    return m_Model->m_Guard;
 }
 
 void TransitionGraphicsItem::setStereotype(const QString& p_Stereotype)
 {
-    m_Stereotype = p_Stereotype;
+    m_Model->m_Stereotype = p_Stereotype;
     this->refreshDisplay();
 }
 const QString& TransitionGraphicsItem::getStereotype() const
 {
-    return m_Stereotype;
+    return m_Model->m_Stereotype;
 }
 
 QStringList TransitionGraphicsItem::getSearchFields() const
@@ -163,10 +160,10 @@ void TransitionGraphicsItem::setupLabel()
         this->addToGroup(m_Text);
     }
 
-    m_Text->setEvent(m_Event);
-    m_Text->setAction(m_Action);
-    m_Text->setGuard(m_Guard);
-    m_Text->setStereotype(m_Stereotype);
+    m_Text->setEvent(m_Model->m_Event);
+    m_Text->setAction(m_Model->m_Action);
+    m_Text->setGuard(m_Model->m_Guard);
+    m_Text->setStereotype(m_Model->m_Stereotype);
 
     switch(this->getConnectFrom()->getConnectDirectionFromPos(this->getPath()[0]))
     {
@@ -224,10 +221,10 @@ void TransitionGraphicsItem::openConfiguration()
     this->getConfig<TransitionConfiguration>().setListener(this->getSelectableType(), this->getID());
 
     // initializes module with parameters
-    this->getConfig<TransitionConfiguration>().setEvent(m_Event);
-    this->getConfig<TransitionConfiguration>().setAction(m_Action);
-    this->getConfig<TransitionConfiguration>().setGuard(m_Guard);
-    this->getConfig<TransitionConfiguration>().setStereotype(m_Stereotype);
+    this->getConfig<TransitionConfiguration>().setEvent(m_Model->m_Event);
+    this->getConfig<TransitionConfiguration>().setAction(m_Model->m_Action);
+    this->getConfig<TransitionConfiguration>().setGuard(m_Model->m_Guard);
+    this->getConfig<TransitionConfiguration>().setStereotype(m_Model->m_Stereotype);
     this->getConfig<TransitionConfiguration>().setFromInfo(this->getConnectFrom()->getConnectableType(),
                                         this->getConnectFrom()->getConnectableName());
     this->getConfig<TransitionConfiguration>().setToInfo(this->getConnectTo()->getConnectableType(),
@@ -250,39 +247,13 @@ void TransitionGraphicsItem::applyConfiguration()
     this->configurationApplied();
 }
 
-QJsonObject TransitionGraphicsItem::toJson() const
-{
-    QJsonObject l_MyJson = GraphicConnector::toJson();
-
-    l_MyJson.insert("Guard", m_Guard);
-    l_MyJson.insert("Event", m_Event);
-    l_MyJson.insert("Action", m_Action);
-    l_MyJson.insert("Stereotype", m_Stereotype);
-    l_MyJson.insert("RouteType", this->isCurved()?"Curved":"Square");
-
-    return l_MyJson;
-}
-
 void TransitionGraphicsItem::fromJson(const QJsonObject& p_Json)
 {
     GraphicConnector::fromJson(p_Json);
 
-    QJsonObject::const_iterator l_FoundObject;
-    l_FoundObject = p_Json.find("Event");
-    if( p_Json.end() != l_FoundObject )
-        this->setEvent(l_FoundObject->toString());
-    l_FoundObject = p_Json.find("Action");
-    if( p_Json.end() != l_FoundObject )
-        this->setAction(l_FoundObject->toString());
-    l_FoundObject = p_Json.find("Guard");
-    if( p_Json.end() != l_FoundObject )
-        this->setGuard(l_FoundObject->toString());
-    l_FoundObject = p_Json.find("Stereotype");
-    if( p_Json.end() != l_FoundObject )
-        this->setStereotype(l_FoundObject->toString());
-    l_FoundObject = p_Json.find("RouteType");
-    if( p_Json.end() != l_FoundObject )
-        this->setCurved(l_FoundObject->toString() == "Curved");
+    // The path depends on it
+    this->setCurved(this->isCurved());
+    this->refreshDisplay();
 }
 
 QString TransitionGraphicsItem::getSerializableName() const

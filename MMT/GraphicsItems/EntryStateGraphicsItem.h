@@ -14,14 +14,9 @@ public:
     QString getConnectableType() const;
 
     // I_Serializable
-    QJsonObject toJson() const;
-    void fromJson(const QJsonObject& p_Json);
     QString getSerializableName() const;
 
     static const char* SERIALIZABLE_NAME;
-
-private:
-    QString m_Name;
 };
 
 #endif // ENTRYSTATEGRAPHICSITEM_H

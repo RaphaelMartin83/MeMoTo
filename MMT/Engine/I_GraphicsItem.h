@@ -6,6 +6,10 @@
 #include <QVector2D>
 #include <QUuid>
 
+#include <memory>
+
+#include <Model/ItemModel.h>
+
 #include "StackingDefinitions.h"
 #include "GridReferential.h"
 
@@ -18,50 +22,58 @@ class I_GraphicsItem:
         public I_Serializable
 {
 public:
-    I_GraphicsItem(const QPoint& p_Pos, bool p_byPassGrid=false):
+    // p_Model holds the data of the item, which becomes responsible for its memory.
+    // Items which have nothing more than an ID and a position do not have to give one.
+    I_GraphicsItem(const QPoint& p_Pos, bool p_byPassGrid=false, ItemModel* p_Model=nullptr):
         m_Plan(MAX_PLAN)
-      , m_ID(QUuid::createUuid())
-      , m_Pos(p_byPassGrid?p_Pos:GridReferential::getPointOnGrid(p_Pos))
+      , m_Model((nullptr != p_Model) ? p_Model : new ItemModel())
     {
+        m_Model->m_Position = p_byPassGrid?p_Pos:GridReferential::getPointOnGrid(p_Pos);
     }
-    I_GraphicsItem(const QJsonObject& p_JSon):
+    I_GraphicsItem(const QJsonObject& p_JSon, ItemModel* p_Model=nullptr):
         m_Plan(MAX_PLAN)
+      , m_Model((nullptr != p_Model) ? p_Model : new ItemModel())
     {
         I_GraphicsItem::fromJson(p_JSon);
+    }
+
+    virtual const ItemModel& getModel() const
+    {
+        return *m_Model;
+    }
+    // To make the model part of the one of a diagram
+    std::shared_ptr<ItemModel> shareModel() const
+    {
+        // Some items only update their model at this moment
+        this->getModel();
+
+        return m_Model;
     }
 
     // I_Serializable
     virtual QJsonObject toJson() const
     {
-        QJsonObject l_Ret;
-
-        l_Ret.insert("ID", this->getID().toString());
-        l_Ret.insert("PositionX", this->getPos().x());
-        l_Ret.insert("PositionY", this->getPos().y());
-
-        return l_Ret;
+        return this->getModel().toJson();
     }
     virtual void fromJson(const QJsonObject& p_Json)
     {
-        this->setID(p_Json.find("ID")->toString());
-        m_Pos = QPoint(p_Json.find("PositionX")->toInt(),
-                         p_Json.find("PositionY")->toInt());
+        m_Model->fromJson(p_Json);
     }
 
     virtual QPoint getPos() const
     {
-        return m_Pos;
+        return m_Model->m_Position;
     }
     virtual void setPos(const QPoint& p_Pos, bool p_byPassGrid = false)
     {
         QPoint l_Before = this->getPos();
         if( !p_byPassGrid )
         {
-            m_Pos = GridReferential::getPointOnGrid(p_Pos);
+            m_Model->m_Position = GridReferential::getPointOnGrid(p_Pos);
         }
         else
         {
-            m_Pos = p_Pos;
+            m_Model->m_Position = p_Pos;
         }
         QPoint l_After = this->getPos();
 
@@ -72,7 +84,7 @@ public:
     // Moves the item only: its children stay where they are, and display is not refreshed
     void setPosWithoutChildren(const QPoint& p_Pos)
     {
-        m_Pos = p_Pos;
+        m_Model->m_Position = p_Pos;
     }
     virtual void moveChildren(const QPoint& p_Before,
                               const QPoint& p_After) {}
@@ -110,21 +122,30 @@ public:
 
     QUuid getID() const
     {
-        return m_ID;
+        return m_Model->m_ID;
     }
     void setID(const QString& p_StringID)
     {
-        m_ID = QUuid::fromString(p_StringID);
+        m_Model->m_ID = QUuid::fromString(p_StringID);
     }
     void rerollID()
     {
-        m_ID = QUuid::createUuid();
+        m_Model->m_ID = QUuid::createUuid();
+    }
+
+protected:
+    // Gives its model to an item, with the type it has been built with
+    template <class MODEL> MODEL* getModelAs() const
+    {
+        MODEL* l_Model = dynamic_cast<MODEL*>(m_Model.get());
+        Q_ASSERT(nullptr != l_Model);
+
+        return l_Model;
     }
 
 private:
     unsigned int m_Plan;
-    QUuid m_ID;
-    QPoint m_Pos;
+    std::shared_ptr<ItemModel> m_Model;
 
     I_DiagramContainer* m_Container = nullptr;
 };

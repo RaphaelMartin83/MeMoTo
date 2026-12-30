@@ -6,8 +6,9 @@
 
 static const unsigned int DEFAULT_CIRCLE_DIAMETER = static_cast<unsigned int>(GridReferential::getGridDistance(80));
 
-I_CircleStateGraphicsItem::I_CircleStateGraphicsItem(const QPoint& p_Pos, Qt::GlobalColor p_Color):
-    I_Connectable(p_Pos)
+I_CircleStateGraphicsItem::I_CircleStateGraphicsItem(const QPoint& p_Pos, Qt::GlobalColor p_Color, CircleStateModel* p_Model):
+    I_Connectable(p_Pos, p_Model)
+  , m_Model(p_Model)
   , m_isFullySelected(false)
   , m_SelectedHandlesDirection(eConnectionDirection_None)
   , m_Handles()
@@ -20,13 +21,14 @@ I_CircleStateGraphicsItem::I_CircleStateGraphicsItem(const QPoint& p_Pos, Qt::Gl
     I_CircleStateGraphicsItem::refreshDisplay();
 }
 
-I_CircleStateGraphicsItem::I_CircleStateGraphicsItem(const QJsonObject& p_JsonObject, Qt::GlobalColor p_Color):
-    I_Connectable(p_JsonObject)
+I_CircleStateGraphicsItem::I_CircleStateGraphicsItem(const QJsonObject& p_JsonObject, Qt::GlobalColor p_Color, CircleStateModel* p_Model):
+    I_Connectable(p_JsonObject, p_Model)
+  , m_Model(p_Model)
   , m_isFullySelected(false)
   , m_SelectedHandlesDirection(eConnectionDirection_None)
   , m_Handles()
 {
-    this->setDiameter(p_JsonObject.find("Diameter")->toInt());
+    this->setDiameter(m_Model->m_Diameter);
     m_Circle = new QGraphicsEllipseItem();
     m_Circle->setBrush(p_Color);
     this->addToGroup(m_Circle);
@@ -44,7 +46,7 @@ I_CircleStateGraphicsItem::~I_CircleStateGraphicsItem()
 
 void I_CircleStateGraphicsItem::setDiameter(unsigned short p_Diameter)
 {
-    m_Diameter = GridReferential::getGridDistance(p_Diameter);
+    m_Model->m_Diameter = GridReferential::getGridDistance(p_Diameter);
 }
 
 void I_CircleStateGraphicsItem::selectAllHandles()
@@ -59,9 +61,9 @@ void I_CircleStateGraphicsItem::selectAllHandles()
 
 void I_CircleStateGraphicsItem::refreshDisplay()
 {
-    QRect l_CircleRect = QRect(this->getPos().x() - m_Diameter/2,
-                      this->getPos().y() - m_Diameter/2,
-                      m_Diameter, m_Diameter);
+    QRect l_CircleRect = QRect(this->getPos().x() - m_Model->m_Diameter/2,
+                      this->getPos().y() - m_Model->m_Diameter/2,
+                      m_Model->m_Diameter, m_Model->m_Diameter);
     m_Circle->setRect(l_CircleRect);
 
     this->deleteHandles();
@@ -95,24 +97,24 @@ void I_CircleStateGraphicsItem::setupHandles()
 
     // Top handle
     l_HandleCoordinates.setX(this->getPos().x());
-    l_HandleCoordinates.setY(this->getPos().y() - m_Diameter/2);
+    l_HandleCoordinates.setY(this->getPos().y() - m_Model->m_Diameter/2);
     m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Top));
     this->addToGroup(m_Handles.last());
 
     // Left handle
-    l_HandleCoordinates.setX(this->getPos().x() - m_Diameter/2);
+    l_HandleCoordinates.setX(this->getPos().x() - m_Model->m_Diameter/2);
     l_HandleCoordinates.setY(this->getPos().y());
     m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Left));
     this->addToGroup(m_Handles.last());
 
     // Bottom handle
     l_HandleCoordinates.setX(this->getPos().x());
-    l_HandleCoordinates.setY(this->getPos().y() + m_Diameter/2);
+    l_HandleCoordinates.setY(this->getPos().y() + m_Model->m_Diameter/2);
     m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Bottom));
     this->addToGroup(m_Handles.last());
 
     // Right handle
-    l_HandleCoordinates.setX(this->getPos().x() + m_Diameter/2);
+    l_HandleCoordinates.setX(this->getPos().x() + m_Model->m_Diameter/2);
     l_HandleCoordinates.setY(this->getPos().y());
     m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Right));
     this->addToGroup(m_Handles.last());
@@ -255,27 +257,18 @@ QList<I_ConnectionHandle*> I_CircleStateGraphicsItem::getConnectableHandles() co
 }
 QRect I_CircleStateGraphicsItem::getCollisionRectangle() const
 {
-    return QRect(this->getPos().x() - m_Diameter/2, this->getPos().y() - m_Diameter/2, m_Diameter, m_Diameter);
+    return QRect(this->getPos().x() - m_Model->m_Diameter/2, this->getPos().y() - m_Model->m_Diameter/2, m_Model->m_Diameter, m_Model->m_Diameter);
 }
 QString I_CircleStateGraphicsItem::getConnectableName() const
 {
     return this->getConnectableType() + this->getID().toString();
 }
 
-QJsonObject I_CircleStateGraphicsItem::toJson() const
-{
-    QJsonObject l_MyJson = I_Connectable::toJson();
-
-    l_MyJson.insert("Diameter", m_Diameter);
-
-    return l_MyJson;
-}
-
 void I_CircleStateGraphicsItem::fromJson(const QJsonObject& p_Json)
 {
     I_Connectable::fromJson(p_Json);
 
-    this->setDiameter(p_Json.find("Diameter")->toInt());
+    this->setDiameter(m_Model->m_Diameter);
 
     this->refreshDisplay();
 }

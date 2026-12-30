@@ -9,13 +9,13 @@ class I_Selectable:
         public I_GraphicsItem
 {
 public:
-    I_Selectable(const QPoint& p_Pos, bool p_byPassGrid = false):
-        I_GraphicsItem(p_Pos, p_byPassGrid)
+    I_Selectable(const QPoint& p_Pos, bool p_byPassGrid = false, ItemModel* p_Model = nullptr):
+        I_GraphicsItem(p_Pos, p_byPassGrid, p_Model)
     {
 
     }
-    I_Selectable(const QJsonObject& p_Json):
-        I_GraphicsItem(p_Json)
+    I_Selectable(const QJsonObject& p_Json, ItemModel* p_Model = nullptr):
+        I_GraphicsItem(p_Json, p_Model)
     {
 
     }

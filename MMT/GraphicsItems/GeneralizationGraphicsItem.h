@@ -24,7 +24,6 @@ public:
             I_ConnectableContainer* p_Container);
 
     // I_Serializable
-    QJsonObject toJson() const;
     void fromJson(const QJsonObject& p_Json);
     QString getSerializableName() const;
 

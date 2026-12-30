@@ -11,8 +11,9 @@ I_ArrowGraphicsItem::I_ArrowGraphicsItem(
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
+            ConnectorModel* p_Model,
             Qt::PenStyle p_LineStyle):
-    I_ConfigurableConnectorGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container)
+    I_ConfigurableConnectorGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_Model)
   , m_LineStyle(p_LineStyle)
   , m_Arrow()
 {
@@ -27,8 +28,9 @@ I_ArrowGraphicsItem::I_ArrowGraphicsItem(
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath,
+            ConnectorModel* p_Model,
             Qt::PenStyle p_LineStyle):
-    I_ConfigurableConnectorGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath)
+    I_ConfigurableConnectorGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, p_Model)
   , m_LineStyle(p_LineStyle)
   , m_Arrow()
 {
@@ -39,8 +41,9 @@ I_ArrowGraphicsItem::I_ArrowGraphicsItem(
 I_ArrowGraphicsItem::I_ArrowGraphicsItem(
             const QJsonObject& p_JsonObject,
             I_ConnectableContainer* p_Container,
+            ConnectorModel* p_Model,
             Qt::PenStyle p_LineStyle):
-    I_ConfigurableConnectorGraphicsItem(p_JsonObject, p_Container)
+    I_ConfigurableConnectorGraphicsItem(p_JsonObject, p_Container, p_Model)
   , m_LineStyle(p_LineStyle)
   , m_Arrow()
 {

@@ -2,7 +2,10 @@
 #include <ConfigurationContexts/GeneralizationConfiguration.h>
 #include <GraphicsItems/GeneralizationGraphicsItem.h>
 
-const char* GeneralizationGraphicsItem::SERIALIZABLE_NAME = "Generalizations";
+#include <Model/GeneralizationModel.h>
+#include <Model/ItemTypes.h>
+
+const char* GeneralizationGraphicsItem::SERIALIZABLE_NAME = ItemTypes::GENERALIZATION;
 
 GeneralizationGraphicsItem::GeneralizationGraphicsItem(
             const I_Connectable* p_ConnectFrom,
@@ -10,7 +13,7 @@ GeneralizationGraphicsItem::GeneralizationGraphicsItem(
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container):
-    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container)
+    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, new GeneralizationModel())
 {
 }
 
@@ -21,33 +24,27 @@ GeneralizationGraphicsItem::GeneralizationGraphicsItem(
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath):
-    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath)
+    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, new GeneralizationModel())
 {
 }
 
 GeneralizationGraphicsItem::GeneralizationGraphicsItem(
             const QJsonObject& p_JsonObject,
             I_ConnectableContainer* p_Container):
-    I_ArrowGraphicsItem(p_JsonObject, p_Container)
+    I_ArrowGraphicsItem(p_JsonObject, p_Container, new GeneralizationModel())
 {
-    this->setCurved(p_JsonObject["RouteType"].toString() == "Curved");
+    // The path depends on it
+    this->setCurved(this->isCurved());
     GeneralizationGraphicsItem::refreshDisplay();
 }
 
 // I_Serializable
-QJsonObject GeneralizationGraphicsItem::toJson() const
-{
-    QJsonObject l_MyJson = GraphicConnector::toJson();
-
-    l_MyJson.insert("RouteType", this->isCurved()?"Curved":"Square");
-
-    return l_MyJson;
-}
 void GeneralizationGraphicsItem::fromJson(const QJsonObject& p_Json)
 {
     GraphicConnector::fromJson(p_Json);
 
-    this->setCurved(p_Json["RouteType"].toString() == "Curved");
+    // The path depends on it
+    this->setCurved(this->isCurved());
     this->refreshDisplay();
 }
 QString GeneralizationGraphicsItem::getSerializableName() const

@@ -1,6 +1,8 @@
 #include <GraphicsItems/AggregationGraphicsItem.h>
 
-const char* AggregationGraphicsItem::SERIALIZABLE_NAME = "Aggregations";
+#include <Model/ItemTypes.h>
+
+const char* AggregationGraphicsItem::SERIALIZABLE_NAME = ItemTypes::AGGREGATION;
 
 AggregationGraphicsItem::AggregationGraphicsItem(
             const I_Connectable* p_ConnectFrom,
@@ -8,7 +10,7 @@ AggregationGraphicsItem::AggregationGraphicsItem(
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container):
-    I_OwnershipGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, Qt::white)
+    I_OwnershipGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, new OwnershipModel(), Qt::white)
 {
 }
 
@@ -19,14 +21,14 @@ AggregationGraphicsItem::AggregationGraphicsItem(
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath):
-    I_OwnershipGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, Qt::white)
+    I_OwnershipGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, new OwnershipModel(), Qt::white)
 {
 }
 
 AggregationGraphicsItem::AggregationGraphicsItem(
             const QJsonObject& p_JsonObject,
             I_ConnectableContainer* p_Container):
-    I_OwnershipGraphicsItem(p_JsonObject, p_Container, Qt::white)
+    I_OwnershipGraphicsItem(p_JsonObject, p_Container, new OwnershipModel(), Qt::white)
 {
 }
 

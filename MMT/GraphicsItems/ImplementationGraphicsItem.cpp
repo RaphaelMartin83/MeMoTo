@@ -2,7 +2,9 @@
 #include <ConfigurationContexts/RouteConfiguration.h>
 #include <GraphicsItems/ImplementationGraphicsItem.h>
 
-const char* ImplementationGraphicsItem::SERIALIZABLE_NAME = "Implementations";
+#include <Model/ItemTypes.h>
+
+const char* ImplementationGraphicsItem::SERIALIZABLE_NAME = ItemTypes::IMPLEMENTATION;
 
 ImplementationGraphicsItem::ImplementationGraphicsItem(
             const I_Connectable* p_ConnectFrom,
@@ -10,7 +12,7 @@ ImplementationGraphicsItem::ImplementationGraphicsItem(
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container):
-    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, Qt::DashLine)
+    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, new ConnectorModel(), Qt::DashLine)
 {
 }
 
@@ -21,14 +23,14 @@ ImplementationGraphicsItem::ImplementationGraphicsItem(
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath):
-    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, Qt::DashLine)
+    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, new ConnectorModel(), Qt::DashLine)
 {
 }
 
 ImplementationGraphicsItem::ImplementationGraphicsItem(
             const QJsonObject& p_JsonObject,
             I_ConnectableContainer* p_Container):
-    I_ArrowGraphicsItem(p_JsonObject, p_Container, Qt::DashLine)
+    I_ArrowGraphicsItem(p_JsonObject, p_Container, new ConnectorModel(), Qt::DashLine)
 {
 }
 

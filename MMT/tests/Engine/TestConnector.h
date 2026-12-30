@@ -19,6 +19,7 @@ private slots:
     void forcedPathEnds();
     void rerouteForcedPath();
     void rerouteAuto();
+    void model();
     void json();
     void jsonForcedPath();
 };

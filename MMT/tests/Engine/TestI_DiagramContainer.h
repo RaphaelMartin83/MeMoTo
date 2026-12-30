@@ -22,6 +22,8 @@ private slots:
     void pasteInvalid();
     void json();
     void jsonContainer();
+    void contentModel();
+    void addContent();
     void undoRedo();
     void undoRedoAreNotified();
     void connectorWithoutEnds();

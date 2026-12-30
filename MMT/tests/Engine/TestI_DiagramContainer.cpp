@@ -10,6 +10,7 @@
 #include <GraphicsItems/ChoiceGraphicsItem.h>
 #include <GraphicsItems/StateGraphicsItem.h>
 #include <GraphicsItems/TransitionGraphicsItem.h>
+#include <Model/ItemTypes.h>
 #include <ToolBoxScenes/SMToolBoxScene.h>
 
 #include <tests/stubs/Engine/ConfigurationDisplayerStub.h>
@@ -342,6 +343,80 @@ void TestI_DiagramContainer::jsonContainer()
     const QJsonObject l_After = l_Loaded.toJson()["States"].toArray()[0].toObject();
     QCOMPARE(l_After["Contained"], l_Before["Contained"]);
     QCOMPARE(l_After["Width"].toInt(), l_Before["Width"].toInt());
+}
+
+void TestI_DiagramContainer::contentModel()
+{
+    Fixture f;
+    ChoiceGraphicsItem* l_Inside = new ChoiceGraphicsItem(QPoint(1060, 1000));
+    f.m_Diagram.addConnectable(l_Inside);
+
+    const DiagramModel l_Model = f.m_Diagram.getContentModel();
+    QCOMPARE(l_Model.getTypes(), QStringList() << "Choices" << "States" << "Transitions");
+    const QList<DiagramModel::Item> l_States = l_Model.getItems(ItemTypes::STATE);
+    QCOMPARE(int(l_States.count()), 2);
+    const StateModel* l_Idle = dynamic_cast<const StateModel*>(l_States[0].get());
+    QVERIFY(nullptr != l_Idle);
+    QCOMPARE(l_Idle->m_Name, QString("Idle"));
+
+    // The content of a state is in its model
+    const QList<DiagramModel::Item> l_Contained = l_Idle->m_Contained.getItems(ItemTypes::CHOICE);
+    QCOMPARE(int(l_Contained.count()), 1);
+    QCOMPARE(l_Contained[0]->m_ID, l_Inside->getID());
+
+    // And follows it
+    l_Inside->select();
+    f.m_Diagram.deletePressed();
+    f.m_Diagram.getContentModel();
+    QVERIFY(l_Idle->m_Contained.isEmpty());
+}
+
+void TestI_DiagramContainer::addContent()
+{
+    // A diagram which has never been displayed
+    std::shared_ptr<StateModel> l_From = std::make_shared<StateModel>();
+    l_From->m_Name = "From";
+    l_From->m_Position = QPoint(1000, 3000);
+    l_From->m_Width = 400U;
+    l_From->m_Height = 400U;
+    std::shared_ptr<StateModel> l_Inside = std::make_shared<StateModel>();
+    l_Inside->m_Position = QPoint(1000, 3000);
+    l_Inside->m_Width = 100U;
+    l_Inside->m_Height = 100U;
+    l_From->m_Contained.add(ItemTypes::STATE, l_Inside);
+    std::shared_ptr<ChoiceModel> l_To = std::make_shared<ChoiceModel>();
+    l_To->m_Position = QPoint(3000, 3000);
+    l_To->m_Width = 80U;
+    l_To->m_Height = 80U;
+    std::shared_ptr<TransitionModel> l_Transition = std::make_shared<TransitionModel>();
+    l_Transition->m_Event = "go";
+    l_Transition->m_From.m_ItemType = ConnectableTypes::STATE;
+    l_Transition->m_From.m_ItemID = l_From->m_ID;
+    l_Transition->m_From.m_Direction = eConnectionDirection_Right;
+    l_Transition->m_To.m_ItemType = ConnectableTypes::CHOICE;
+    l_Transition->m_To.m_ItemID = l_To->m_ID;
+    l_Transition->m_To.m_Direction = eConnectionDirection_Left;
+    DiagramModel l_Model;
+    l_Model.add(ItemTypes::STATE, l_From);
+    l_Model.add(ItemTypes::CHOICE, l_To);
+    l_Model.add(ItemTypes::TRANSITION, l_Transition);
+
+    Fixture f;
+    f.m_Diagram.addContent(l_Model);
+
+    // Added to the current content: two states, a choice and a transition
+    QCOMPARE(int(f.m_Diagram.getPureContainers().count()), 3);
+    QCOMPARE(int(f.m_Diagram.getPureConnectables().count()), 2);
+    QCOMPARE(int(f.m_Diagram.getPureContainers()[2]->getPureContainers().count()), 1);
+    const QList<I_Connector*> l_Connectors = f.m_Diagram.getAllConnectors();
+    QCOMPARE(int(l_Connectors.count()), 2);
+    QCOMPARE(l_Connectors[1]->getConnectFrom()->getID(), l_From->m_ID);
+    QCOMPARE(l_Connectors[1]->getConnectTo()->getID(), l_To->m_ID);
+    QCOMPARE(l_Connectors[1]->getDataFromField("Event"), QString("go"));
+
+    // Not linked to the given model
+    dynamic_cast<StateGraphicsItem*>(f.m_Diagram.getPureContainers()[2])->setName("Renamed");
+    QCOMPARE(l_From->m_Name, QString("From"));
 }
 
 void TestI_DiagramContainer::undoRedoAreNotified()

@@ -1,6 +1,5 @@
 #include <QBrush>
 #include <QtMath>
-#include <QJsonArray>
 
 #include <CommonGraphics/ConfigWidget.h>
 #include <ConfigurationContexts/OwnershipConfiguration.h>
@@ -15,9 +14,10 @@ I_OwnershipGraphicsItem::I_OwnershipGraphicsItem(
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
+            OwnershipModel* p_Model,
             Qt::GlobalColor p_TipColor):
-    I_ConfigurableConnectorGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container)
-  , m_AttributeNames()
+    I_ConfigurableConnectorGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_Model)
+  , m_Model(p_Model)
   , m_TipColor(p_TipColor)
   , m_Text(nullptr)
   , m_LabelPosition()
@@ -36,9 +36,10 @@ I_OwnershipGraphicsItem::I_OwnershipGraphicsItem(
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath,
+            OwnershipModel* p_Model,
             Qt::GlobalColor p_TipColor):
-    I_ConfigurableConnectorGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath)
-  , m_AttributeNames()
+    I_ConfigurableConnectorGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, p_Model)
+  , m_Model(p_Model)
   , m_TipColor(p_TipColor)
   , m_Text(nullptr)
   , m_LabelPosition()
@@ -53,16 +54,15 @@ I_OwnershipGraphicsItem::I_OwnershipGraphicsItem(
 I_OwnershipGraphicsItem::I_OwnershipGraphicsItem(
             const QJsonObject& p_JsonObject,
             I_ConnectableContainer* p_Container,
+            OwnershipModel* p_Model,
             Qt::GlobalColor p_TipColor):
-    I_ConfigurableConnectorGraphicsItem(p_JsonObject, p_Container)
-  , m_AttributeNames()
+    I_ConfigurableConnectorGraphicsItem(p_JsonObject, p_Container, p_Model)
+  , m_Model(p_Model)
   , m_TipColor(p_TipColor)
   , m_Text(nullptr)
   , m_LabelPosition()
   , m_Tip(nullptr)
 {
-    this->readAttributes(p_JsonObject);
-
     this->setStartReduction(OWNERSHIP_START_REDUCTION);
     this->setEndReduction(OWNERSHIP_END_REDUCTION);
 
@@ -71,13 +71,13 @@ I_OwnershipGraphicsItem::I_OwnershipGraphicsItem(
 
 void I_OwnershipGraphicsItem::setAttributeNames(QList<QString> p_AttributeNames)
 {
-    m_AttributeNames = p_AttributeNames;
+    m_Model->m_AttributeNames = p_AttributeNames;
     this->setupLabel();
 }
 
 const QList<QString>& I_OwnershipGraphicsItem::getAttributesNames() const
 {
-    return m_AttributeNames;
+    return m_Model->m_AttributeNames;
 }
 
 // I_Selectable
@@ -95,9 +95,9 @@ QString I_OwnershipGraphicsItem::getDataFromField(const QString& p_FieldName) co
 
     if( "Attributes names" == p_FieldName )
     {
-        for( unsigned short i_attributes = 0U; i_attributes < m_AttributeNames.count(); i_attributes++ )
+        for( unsigned short i_attributes = 0U; i_attributes < m_Model->m_AttributeNames.count(); i_attributes++ )
         {
-            l_Ret += m_AttributeNames[i_attributes] + ';';
+            l_Ret += m_Model->m_AttributeNames[i_attributes] + ';';
         }
     }
 
@@ -111,7 +111,7 @@ void I_OwnershipGraphicsItem::openConfiguration()
     l_Config.registerDiagram(this->getDiagramContainer());
     l_Config.setListener(this->getSelectableType(), this->getID());
 
-    l_Config.setAttributes(m_AttributeNames);
+    l_Config.setAttributes(m_Model->m_AttributeNames);
     l_Config.setAutoRoute(!this->getPathIsForced());
 
     ConfigWidget::open(&l_Config);
@@ -125,37 +125,14 @@ void I_OwnershipGraphicsItem::applyConfiguration()
 }
 
 // I_Serializable
-QJsonObject I_OwnershipGraphicsItem::toJson() const
-{
-    QJsonObject l_MyJson = GraphicConnector::toJson();
-
-    QJsonArray l_AttributesNamesArray;
-    for( unsigned short i_att = 0U; i_att < m_AttributeNames.count(); i_att++ )
-    {
-        l_AttributesNamesArray.append(m_AttributeNames[i_att]);
-    }
-    l_MyJson.insert("AttributesNames", l_AttributesNamesArray);
-
-    return l_MyJson;
-}
 void I_OwnershipGraphicsItem::fromJson(const QJsonObject& p_Json)
 {
     GraphicConnector::fromJson(p_Json);
-
-    this->readAttributes(p_Json);
 
     this->refreshDisplay();
 }
 
 // Private methods
-void I_OwnershipGraphicsItem::readAttributes(const QJsonObject& p_Json)
-{
-    m_AttributeNames.clear();
-    for( const QJsonValue& i_attribute: p_Json["AttributesNames"].toArray() )
-    {
-        m_AttributeNames.append(i_attribute.toString());
-    }
-}
 void I_OwnershipGraphicsItem::setupTip()
 {
     static const unsigned short ARROW_DEPTH = 10U;
@@ -195,15 +172,15 @@ void I_OwnershipGraphicsItem::setupLabel()
         this->addToGroup(m_Text);
     }
 
-    if( m_AttributeNames.count() != 0 )
+    if( m_Model->m_AttributeNames.count() != 0 )
     {
-        if( m_AttributeNames.count() > 1 )
+        if( m_Model->m_AttributeNames.count() > 1 )
         {
-            m_Text->setPlainText(m_AttributeNames[0] + ", ...");
+            m_Text->setPlainText(m_Model->m_AttributeNames[0] + ", ...");
         }
         else
         {
-            m_Text->setPlainText(m_AttributeNames[0]);
+            m_Text->setPlainText(m_Model->m_AttributeNames[0]);
         }
         m_Text->setDefaultTextColor(Qt::GlobalColor::darkGray);
     }

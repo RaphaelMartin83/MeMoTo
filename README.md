@@ -55,7 +55,10 @@ Note: The sharing feature works like when hosting a videogame. The person with d
 - You need to implement I_DiagramContainer
 - You need to be composed of a toolbox, itself implementing I_ToolBox
 - Check SMDiagramScene and SMToolBoxScene for an example
-- Engine is the base of the other folders and must not include them, it uses interfaces instead (checked by TestEngineDependencies)
+- Model holds the data of the items, as saved in the files. It only needs Qt Core and must not include any other folder (checked by TestModelDependencies)
+- Your items own a model which inherits from ItemModel, check ChoiceModel and ChoiceGraphicsItem for an example
+- Add the types of your items to ItemTypes and to DiagramModel::createItem, otherwise they are not loaded. DiagramModel is a whole diagram, without graphics
+- Engine is the base of the other folders and must not include them, except Model: it uses interfaces instead (checked by TestEngineDependencies)
 - You can create your tools and items implementing I_Tool and the item type you want
 - Plug your diagram into MeMoToApplication::createDiagrams() method, you're good to go!
 

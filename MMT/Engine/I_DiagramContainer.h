@@ -4,6 +4,8 @@
 #include <QGraphicsScene>
 #include <QJsonObject>
 
+#include <functional>
+
 #include <Engine/DiagramGraphicsView.h>
 #include <Engine/I_DiagramListener.h>
 #include <Engine/I_FindConfigurationListener.h>
@@ -74,8 +76,11 @@ public:
     bool isConnectableContainerAtPos(QPoint p_Pos) const {return true;}
 
     // I_Serializable
-    QJsonObject toJson() const;
     void fromJson(const QJsonObject& p_Json);
+
+    // Creates the items of a model, in addition to the current ones.
+    // They get their own data: the ones of p_Model are not shared with the diagram.
+    void addContent(const DiagramModel& p_Model);
 
     /**
      * Find into diagram feature
@@ -99,13 +104,21 @@ public:
 
     void clearAll();
 
+protected:
+    // I_ConnectableContainer
+    void fillModel(DiagramModel& p_rModel) const;
+
 private:
     void rerouteConnections();
     I_ContainerGraphicsItem* getContainerAtPos(QPoint p_Pos);
     // A connector cannot exist without both of the items it connects
-    bool areConnectorEndsKnown(const QJsonObject& p_Connector) const;
-    void pasteJson(const QJsonObject& p_Json,
-                   const QPoint& p_MiddlePointToPaste);
+    bool areConnectorEndsKnown(const ConnectorModel& p_Connector) const;
+    // Calls p_Create for each item to create, with the tool which is able to do it.
+    // Connectors come after the items they connect.
+    void createItems(const DiagramModel& p_Model,
+                     const std::function<void(I_Tool*, const ItemModel&)>& p_Create);
+    void pasteContent(const DiagramModel& p_Model,
+                      const QPoint& p_MiddlePointToPaste);
 
     // Data
     QList<I_Connector*> m_Connectors;

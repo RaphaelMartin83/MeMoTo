@@ -18,14 +18,14 @@ GraphicConnector::GraphicConnector(
             const I_Connectable* p_ConnectTo,
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
-            I_ConnectableContainer* p_Container):
-    Connector(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container)
+            I_ConnectableContainer* p_Container,
+            ConnectorModel* p_Model):
+    Connector(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_Model)
   , m_Lines()
   , m_Curve(nullptr)
   , m_Handles()
   , m_SelectedHandleID(-1)
   , m_isFullySelected(false)
-  , m_isCurved(false)
   , m_endReduction(3)
   , m_startReduction(0)
 {
@@ -40,14 +40,14 @@ GraphicConnector::GraphicConnector(
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
-            const QList<QPoint>& p_ForcedPath):
-    Connector(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath)
+            const QList<QPoint>& p_ForcedPath,
+            ConnectorModel* p_Model):
+    Connector(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, p_Model)
   , m_Lines()
   , m_Curve(nullptr)
   , m_Handles()
   , m_SelectedHandleID(-1)
   , m_isFullySelected(false)
-  , m_isCurved(false)
   , m_endReduction(3)
   , m_startReduction(0)
 {
@@ -56,14 +56,14 @@ GraphicConnector::GraphicConnector(
 }
 
 GraphicConnector::GraphicConnector(const QJsonObject& p_JsonObject,
-                                 I_ConnectableContainer* p_Container):
-    Connector(p_JsonObject, p_Container)
+                                 I_ConnectableContainer* p_Container,
+                                 ConnectorModel* p_Model):
+    Connector(p_JsonObject, p_Container, p_Model)
   , m_Lines()
   , m_Curve(nullptr)
   , m_Handles()
   , m_SelectedHandleID(-1)
   , m_isFullySelected(false)
-  , m_isCurved(false)
   , m_endReduction(3)
   , m_startReduction(0)
 {
@@ -73,13 +73,13 @@ GraphicConnector::GraphicConnector(const QJsonObject& p_JsonObject,
 
 bool GraphicConnector::isCurved() const
 {
-    return m_isCurved;
+    return this->getModelAs<ConnectorModel>()->m_isCurved;
 }
 void GraphicConnector::setCurved(bool p_isCurved)
 {
-    m_isCurved = p_isCurved;
+    this->getModelAs<ConnectorModel>()->m_isCurved = p_isCurved;
 
-    if( m_isCurved )
+    if( this->isCurved() )
     {
         GraphicConnector::reroute();
     }

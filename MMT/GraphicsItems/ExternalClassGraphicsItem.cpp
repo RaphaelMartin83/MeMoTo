@@ -10,25 +10,24 @@
 #include <CommonGraphics/ConfigWidget.h>
 #include <ConfigurationContexts/ExternalClassConfiguration.h>
 
-static const char* EXTERNAL_CLASS_CONNECTABLE_NAME = "ExternalClass";
-const char* ExternalClassGraphicsItem::SERIALIZABLE_NAME = "ExternalClass";
+#include <Model/ItemTypes.h>
+
+const char* ExternalClassGraphicsItem::SERIALIZABLE_NAME = ItemTypes::EXTERNAL_CLASS;
 static const QColor DEFAULT_EXTERNAL_CLASS_COLOR = Qt::yellow;
 
 ExternalClassGraphicsItem::ExternalClassGraphicsItem(
                             const QPoint& p_Pos,
                             unsigned short p_Width,
                             unsigned short p_Height):
-    I_ClassGraphicsItem(p_Pos, QString("ExtClass"), p_Width, p_Height)
-  , m_Root()
-  , m_Path()
+    I_ClassGraphicsItem(p_Pos, QString("ExtClass"), p_Width, p_Height, new ExternalClassModel())
+  , m_Model(this->getModelAs<ExternalClassModel>())
 {
     this->setColor(DEFAULT_EXTERNAL_CLASS_COLOR);
 }
 ExternalClassGraphicsItem::ExternalClassGraphicsItem(
         const QJsonObject& p_Json):
-    I_ClassGraphicsItem(p_Json)
-  , m_Root(p_Json.find("Root")->toString())
-  , m_Path(p_Json.find("Path")->toString())
+    I_ClassGraphicsItem(p_Json, new ExternalClassModel())
+  , m_Model(this->getModelAs<ExternalClassModel>())
 {
     ExternalClassGraphicsItem::refreshDisplay();
 }
@@ -76,17 +75,17 @@ QString ExternalClassGraphicsItem::getResolvedFullPath()
 
 const QString& ExternalClassGraphicsItem::getRoot() const
 {
-    return m_Root;
+    return m_Model->m_Root;
 }
 const QString& ExternalClassGraphicsItem::getPath() const
 {
-    return m_Path;
+    return m_Model->m_Path;
 }
 void ExternalClassGraphicsItem::setRootAndPath(const QString& p_Root,
                                                 const QString& p_Path)
 {
-    m_Root = p_Root;
-    m_Path = p_Path;
+    m_Model->m_Root = p_Root;
+    m_Model->m_Path = p_Path;
 }
 
 void ExternalClassGraphicsItem::select()
@@ -152,38 +151,7 @@ void ExternalClassGraphicsItem::applyConfiguration()
 
 QString ExternalClassGraphicsItem::getConnectableType() const
 {
-    return EXTERNAL_CLASS_CONNECTABLE_NAME;
-}
-
-QJsonObject ExternalClassGraphicsItem::toJson() const
-{
-    // Call 2nd parent toJson only to bypass serialization of methods and attributes
-    QJsonObject l_MyJson = I_SquarishGraphicsItem::toJson();
-
-    l_MyJson.insert("HideContent", this->isContentToHide()?"true":"false");
-    l_MyJson.insert("Root", m_Root);
-    l_MyJson.insert("Path", m_Path);
-
-    return l_MyJson;
-}
-void ExternalClassGraphicsItem::fromJson(const QJsonObject& p_Json)
-{
-    I_ClassGraphicsItem::fromJson(p_Json);
-
-    m_Root = "";
-    QJsonObject::const_iterator l_FoundRoot = p_Json.find("Root");
-    if( p_Json.end() != l_FoundRoot )
-    {
-        m_Root = l_FoundRoot->toString();
-    }
-    m_Path = "";
-    QJsonObject::const_iterator l_FoundPath = p_Json.find("Path");
-    if( p_Json.end() != l_FoundPath )
-    {
-        m_Path = l_FoundPath->toString();
-    }
-
-    this->refreshDisplay();
+    return ConnectableTypes::EXTERNAL_CLASS;
 }
 
 QString ExternalClassGraphicsItem::getSerializableName() const

@@ -3,7 +3,7 @@
 #include <QTextDocument>
 #include <QTextOption>
 
-#include <Engine/ConnectionDefinitions.h>
+#include <Model/ConnectionDefinitions.h>
 #include <Engine/GridReferential.h>
 #include <Engine/I_DiagramContainer.h>
 
@@ -11,58 +11,55 @@
 
 #include <CommonGraphics/ConfigWidget.h>
 
+#include <Model/ItemTypes.h>
+
 static const unsigned short DEFAULT_CHOICE_WIDTH = 80U;
 static const unsigned short DEFALUT_CHOICE_HEIGHT = 80U;
 static const unsigned short CHOICE_TEXT_LABELS_HEIGHT = 15U;
 static const unsigned short MIN_HANDLES_DISTANCE = 30U;
 static const unsigned short SELECTION_FIELD_DIVISOR = 5U;
 
-static const char* CHOICE_CONNECTABLE_TYPE = "Choice";
-const char* ChoiceGraphicsItem::SERIALIZABLE_NAME = "Choices";
+const char* ChoiceGraphicsItem::SERIALIZABLE_NAME = ItemTypes::CHOICE;
 
 ChoiceGraphicsItem::ChoiceGraphicsItem(const QPoint& p_Pos):
-    I_Connectable(p_Pos)
+    I_Connectable(p_Pos, new ChoiceModel())
+  , m_Model(this->getModelAs<ChoiceModel>())
   , m_isFullySelected(false)
   , m_SelectedHandlesDirection(eConnectionDirection_None)
   , m_Handles()
   , m_SelectedHandle(nullptr)
   , m_SelectedHandleForConnectionFrom(nullptr)
   , m_SelectedHandleForConnectionTo(nullptr)
-  , m_Name(QString("C"))
 {
-    m_Width = DEFAULT_CHOICE_WIDTH;
-    m_Height = DEFALUT_CHOICE_HEIGHT;
+    m_Model->m_Name = "C";
+    m_Model->m_Width = DEFAULT_CHOICE_WIDTH;
+    m_Model->m_Height = DEFALUT_CHOICE_HEIGHT;
 
     m_Polygon = new QGraphicsPolygonItem();
     m_Polygon->setBrush(Qt::green);
     this->addToGroup(m_Polygon);
 
-    m_NameGraphicsItem = new QGraphicsTextItem(m_Name);
+    m_NameGraphicsItem = new QGraphicsTextItem(m_Model->m_Name);
     this->addToGroup(m_NameGraphicsItem);
 
     ChoiceGraphicsItem::refreshDisplay();
 }
 
 ChoiceGraphicsItem::ChoiceGraphicsItem(const QJsonObject& p_JsonObject):
-    I_Connectable(p_JsonObject)
+    I_Connectable(p_JsonObject, new ChoiceModel())
+  , m_Model(this->getModelAs<ChoiceModel>())
   , m_isFullySelected(false)
   , m_SelectedHandlesDirection(eConnectionDirection_None)
   , m_Handles()
   , m_SelectedHandle(nullptr)
   , m_SelectedHandleForConnectionFrom(nullptr)
   , m_SelectedHandleForConnectionTo(nullptr)
-  , m_Name(QString("C"))
 {
-    m_Name = p_JsonObject.find("Name")->toString();
-
-    m_Width = p_JsonObject.find("Width")->toInt();
-    m_Height = p_JsonObject.find("Height")->toInt();
-
     m_Polygon = new QGraphicsPolygonItem();
     m_Polygon->setBrush(Qt::green);
     this->addToGroup(m_Polygon);
 
-    m_NameGraphicsItem = new QGraphicsTextItem(m_Name);
+    m_NameGraphicsItem = new QGraphicsTextItem(m_Model->m_Name);
     this->addToGroup(m_NameGraphicsItem);
 
     ChoiceGraphicsItem::refreshDisplay();
@@ -81,28 +78,28 @@ ChoiceGraphicsItem::~ChoiceGraphicsItem()
 
 void ChoiceGraphicsItem::setName(const QString& p_Name)
 {
-    m_Name = p_Name;
-    m_NameGraphicsItem->setPlainText(m_Name);
+    m_Model->m_Name = p_Name;
+    m_NameGraphicsItem->setPlainText(m_Model->m_Name);
 }
 const QString& ChoiceGraphicsItem::getName() const
 {
-    return m_Name;
+    return m_Model->m_Name;
 }
 
 void ChoiceGraphicsItem::refreshDisplay()
 {
     QPolygonF l_polyDef;
-    l_polyDef << QPointF(this->getPos().x(), this->getPos().y() - m_Height/2) <<
-                 QPointF(this->getPos().x() - m_Width/2, this->getPos().y()) <<
-                 QPointF(this->getPos().x(), m_Height/2 + this->getPos().y()) <<
-                 QPointF(m_Width/2 + this->getPos().x(), this->getPos().y());
+    l_polyDef << QPointF(this->getPos().x(), this->getPos().y() - m_Model->m_Height/2) <<
+                 QPointF(this->getPos().x() - m_Model->m_Width/2, this->getPos().y()) <<
+                 QPointF(this->getPos().x(), m_Model->m_Height/2 + this->getPos().y()) <<
+                 QPointF(m_Model->m_Width/2 + this->getPos().x(), this->getPos().y());
     m_Polygon->setPolygon(l_polyDef);
 
-    m_NameGraphicsItem->setPos(this->getPos().x() - m_Width/2, this->getPos().y() - CHOICE_TEXT_LABELS_HEIGHT);
-    m_NameGraphicsItem->setTextWidth(m_Width);
+    m_NameGraphicsItem->setPos(this->getPos().x() - m_Model->m_Width/2, this->getPos().y() - CHOICE_TEXT_LABELS_HEIGHT);
+    m_NameGraphicsItem->setTextWidth(m_Model->m_Width);
     m_NameGraphicsItem->document()->setDefaultTextOption(QTextOption(Qt::AlignCenter));
     m_NameGraphicsItem->setDefaultTextColor(TEXT_GRAPHICS_COLOR);
-    m_NameGraphicsItem->setPlainText(m_Name);
+    m_NameGraphicsItem->setPlainText(m_Model->m_Name);
 
     this->deleteHandles();
     this->setupHandles();
@@ -154,22 +151,22 @@ void ChoiceGraphicsItem::resizeTo(QPoint p_Pos)
     case eConnectionDirection_Left:
     {
         // Modifies size and position
-        m_Width = qMax(static_cast<int>(DEFAULT_CHOICE_WIDTH), 2*(this->getPos().x() - p_Pos.x()));
+        m_Model->m_Width = qMax(static_cast<int>(DEFAULT_CHOICE_WIDTH), 2*(this->getPos().x() - p_Pos.x()));
         break;
     }
     case eConnectionDirection_Right:
     {
-        m_Width = qMax(static_cast<int>(DEFAULT_CHOICE_WIDTH), 2*(p_Pos.x() - this->getPos().x()));
+        m_Model->m_Width = qMax(static_cast<int>(DEFAULT_CHOICE_WIDTH), 2*(p_Pos.x() - this->getPos().x()));
         break;
     }
     case eConnectionDirection_Top:
     {
-        m_Height = qMax(static_cast<int>(DEFALUT_CHOICE_HEIGHT), 2*(this->getPos().y() - p_Pos.y()));
+        m_Model->m_Height = qMax(static_cast<int>(DEFALUT_CHOICE_HEIGHT), 2*(this->getPos().y() - p_Pos.y()));
         break;
     }
     case eConnectionDirection_Bottom:
     {
-        m_Height = qMax(static_cast<int>(DEFALUT_CHOICE_HEIGHT), 2*(p_Pos.y() - this->getPos().y()));
+        m_Model->m_Height = qMax(static_cast<int>(DEFALUT_CHOICE_HEIGHT), 2*(p_Pos.y() - this->getPos().y()));
         break;
     }
     case eConnectionDirection_TopLeft:
@@ -200,8 +197,8 @@ void ChoiceGraphicsItem::setupHandles()
 {
     QPoint l_HandleCoordinates;
 
-    qreal l_dx = m_Width/2;
-    qreal l_dy = m_Height/2;
+    qreal l_dx = m_Model->m_Width/2;
+    qreal l_dy = m_Model->m_Height/2;
     qreal l_distance = qSqrt(qPow(l_dx, 2) + qPow(l_dy, 2));
     qreal l_nbOfHandles = qFloor(l_distance / static_cast<qreal>(MIN_HANDLES_DISTANCE));
     qreal l_XdistanceBetweenHandles = l_dx / l_nbOfHandles;
@@ -248,24 +245,24 @@ void ChoiceGraphicsItem::setupHandles()
 
     // Top handle
     l_HandleCoordinates.setX(this->getPos().x());
-    l_HandleCoordinates.setY(this->getPos().y() - m_Height/2);
+    l_HandleCoordinates.setY(this->getPos().y() - m_Model->m_Height/2);
     m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Top));
     this->addToGroup(m_Handles.last());
 
     // Left handle
-    l_HandleCoordinates.setX(this->getPos().x() - m_Width/2);
+    l_HandleCoordinates.setX(this->getPos().x() - m_Model->m_Width/2);
     l_HandleCoordinates.setY(this->getPos().y());
     m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Left));
     this->addToGroup(m_Handles.last());
 
     // Bottom handle
     l_HandleCoordinates.setX(this->getPos().x());
-    l_HandleCoordinates.setY(this->getPos().y() + m_Height/2);
+    l_HandleCoordinates.setY(this->getPos().y() + m_Model->m_Height/2);
     m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Bottom));
     this->addToGroup(m_Handles.last());
 
     // Right handle
-    l_HandleCoordinates.setX(this->getPos().x() + m_Width/2);
+    l_HandleCoordinates.setX(this->getPos().x() + m_Model->m_Width/2);
     l_HandleCoordinates.setY(this->getPos().y());
     m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Right));
     this->addToGroup(m_Handles.last());
@@ -317,33 +314,33 @@ void ChoiceGraphicsItem::select(QPoint p_Pos)
     if( false == l_found && this->m_Polygon->contains(p_Pos) )
     {
         eConnectDirection l_DirectionToSelect = eConnectionDirection_None;
-        if( (p_Pos.x() < (this->getPos().x() - m_Width/SELECTION_FIELD_DIVISOR)) &&
-                (p_Pos.y() > (this->getPos().y() - m_Height/SELECTION_FIELD_DIVISOR)) &&
-                (p_Pos.y() < (this->getPos().y() + m_Height/SELECTION_FIELD_DIVISOR)) )
+        if( (p_Pos.x() < (this->getPos().x() - m_Model->m_Width/SELECTION_FIELD_DIVISOR)) &&
+                (p_Pos.y() > (this->getPos().y() - m_Model->m_Height/SELECTION_FIELD_DIVISOR)) &&
+                (p_Pos.y() < (this->getPos().y() + m_Model->m_Height/SELECTION_FIELD_DIVISOR)) )
         {
             // Left corner
             l_DirectionToSelect = eConnectionDirection_Left;
             m_isFullySelected = false;
         }
-        else if( (p_Pos.x() > (this->getPos().x() + m_Width/SELECTION_FIELD_DIVISOR)) &&
-                (p_Pos.y() > (this->getPos().y() - m_Height/SELECTION_FIELD_DIVISOR)) &&
-                (p_Pos.y() < (this->getPos().y() + m_Height/SELECTION_FIELD_DIVISOR)) )
+        else if( (p_Pos.x() > (this->getPos().x() + m_Model->m_Width/SELECTION_FIELD_DIVISOR)) &&
+                (p_Pos.y() > (this->getPos().y() - m_Model->m_Height/SELECTION_FIELD_DIVISOR)) &&
+                (p_Pos.y() < (this->getPos().y() + m_Model->m_Height/SELECTION_FIELD_DIVISOR)) )
         {
             // Right corner
             l_DirectionToSelect = eConnectionDirection_Right;
             m_isFullySelected = false;
         }
-        else if( (p_Pos.y() > (this->getPos().y() + m_Height/SELECTION_FIELD_DIVISOR)) &&
-                (p_Pos.x() > (this->getPos().x() - m_Width/SELECTION_FIELD_DIVISOR)) &&
-                (p_Pos.x() < (this->getPos().x() + m_Width/SELECTION_FIELD_DIVISOR)) )
+        else if( (p_Pos.y() > (this->getPos().y() + m_Model->m_Height/SELECTION_FIELD_DIVISOR)) &&
+                (p_Pos.x() > (this->getPos().x() - m_Model->m_Width/SELECTION_FIELD_DIVISOR)) &&
+                (p_Pos.x() < (this->getPos().x() + m_Model->m_Width/SELECTION_FIELD_DIVISOR)) )
         {
             // Bot corner
             l_DirectionToSelect = eConnectionDirection_Bottom;
             m_isFullySelected = false;
         }
-        else if( (p_Pos.y() < (this->getPos().y() - m_Height/SELECTION_FIELD_DIVISOR)) &&
-                (p_Pos.x() > (this->getPos().x() - m_Width/SELECTION_FIELD_DIVISOR)) &&
-                (p_Pos.x() < (this->getPos().x() + m_Width/SELECTION_FIELD_DIVISOR)) )
+        else if( (p_Pos.y() < (this->getPos().y() - m_Model->m_Height/SELECTION_FIELD_DIVISOR)) &&
+                (p_Pos.x() > (this->getPos().x() - m_Model->m_Width/SELECTION_FIELD_DIVISOR)) &&
+                (p_Pos.x() < (this->getPos().x() + m_Model->m_Width/SELECTION_FIELD_DIVISOR)) )
         {
             // Top corner
             l_DirectionToSelect = eConnectionDirection_Top;
@@ -411,7 +408,7 @@ bool ChoiceGraphicsItem::isItYou(QPoint p_Pos) const
 
 QString ChoiceGraphicsItem::getConnectableType() const
 {
-    return CHOICE_CONNECTABLE_TYPE;
+    return ConnectableTypes::CHOICE;
 }
 QList<I_ConnectionHandle*> ChoiceGraphicsItem::getConnectableHandles() const
 {
@@ -419,11 +416,11 @@ QList<I_ConnectionHandle*> ChoiceGraphicsItem::getConnectableHandles() const
 }
 QRect ChoiceGraphicsItem::getCollisionRectangle() const
 {
-    return QRect(this->getPos().x() - m_Width/2, this->getPos().y() - m_Height/2, m_Width, m_Height);
+    return QRect(this->getPos().x() - m_Model->m_Width/2, this->getPos().y() - m_Model->m_Height/2, m_Model->m_Width, m_Model->m_Height);
 }
 QString ChoiceGraphicsItem::getConnectableName() const
 {
-    return m_Name;
+    return m_Model->m_Name;
 }
 bool ChoiceGraphicsItem::isSelected() const
 {
@@ -455,7 +452,7 @@ QString ChoiceGraphicsItem::getDataFromField(const QString& p_FieldName) const
 
     if( "Name" == p_FieldName )
     {
-        l_Ret = m_Name;
+        l_Ret = m_Model->m_Name;
     }
 
     return l_Ret;
@@ -467,7 +464,7 @@ void ChoiceGraphicsItem::openConfiguration()
     this->getConfig<ChoiceConfiguration>().setListener(this->getSelectableType(), this->getID());
 
     // initializes module with parameters
-    this->getConfig<ChoiceConfiguration>().setName(m_Name);
+    this->getConfig<ChoiceConfiguration>().setName(m_Model->m_Name);
 
     // Let's rock
     ConfigWidget::open(&this->getConfig<ChoiceConfiguration>());
@@ -481,24 +478,9 @@ void ChoiceGraphicsItem::applyConfiguration()
     this->closeConfiguration();
 }
 
-QJsonObject ChoiceGraphicsItem::toJson() const
-{
-    QJsonObject l_MyJson = I_Connectable::toJson();
-
-    l_MyJson.insert("Width", m_Width);
-    l_MyJson.insert("Height", m_Height);
-    l_MyJson.insert("Name", m_Name);
-
-    return l_MyJson;
-}
-
 void ChoiceGraphicsItem::fromJson(const QJsonObject& p_Json)
 {
     I_Connectable::fromJson(p_Json);
-
-    m_Width = p_Json.find("Width")->toInt();
-    m_Height = p_Json.find("Height")->toInt();
-    m_Name = p_Json.find("Name")->toString();
 
     this->refreshDisplay();
 }

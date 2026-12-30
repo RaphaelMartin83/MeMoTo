@@ -3,7 +3,7 @@
 
 #include <QGraphicsItem>
 
-#include <Engine/ConnectionDefinitions.h>
+#include <Model/ConnectionDefinitions.h>
 #include <Engine/I_ConnectionHandle.h>
 #include <Engine/I_Selectable.h>
 

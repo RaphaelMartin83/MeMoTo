@@ -213,33 +213,27 @@ void I_ConnectableContainer::unselectAll()
     }
 }
 
+DiagramModel I_ConnectableContainer::getContentModel() const
+{
+    DiagramModel l_Ret;
+
+    this->fillModel(l_Ret);
+
+    return l_Ret;
+}
+void I_ConnectableContainer::fillModel(DiagramModel& p_rModel) const
+{
+    for( const I_Selectable* i_selectable: m_Selectables )
+    {
+        p_rModel.add(i_selectable->getSerializableName(), i_selectable->shareModel());
+    }
+    for( const I_Connectable* i_connectable: m_Connectables )
+    {
+        p_rModel.add(i_connectable->getSerializableName(), i_connectable->shareModel());
+    }
+}
+
 QJsonObject I_ConnectableContainer::toJson() const
 {
-    QJsonObject l_MyJson;
-
-    for( unsigned int i_sel = 0U; i_sel < m_Selectables.count(); i_sel++ )
-    {
-        QJsonObject::iterator l_TempContainedArray = l_MyJson.find(m_Selectables[i_sel]->getSerializableName());
-        QJsonArray l_Array;
-        if( l_MyJson.end() != l_TempContainedArray )
-        {
-            l_Array = l_TempContainedArray->toArray();
-        }
-        l_Array.append(m_Selectables[i_sel]->toJson());
-        l_MyJson.insert(m_Selectables[i_sel]->getSerializableName(), l_Array);
-    }
-
-    for( unsigned int i_con = 0U; i_con < m_Connectables.count(); i_con++ )
-    {
-        QJsonObject::iterator l_TempContainedArray = l_MyJson.find(m_Connectables[i_con]->getSerializableName());
-        QJsonArray l_Array;
-        if( l_MyJson.end() != l_TempContainedArray )
-        {
-            l_Array = l_TempContainedArray->toArray();
-        }
-        l_Array.append(m_Connectables[i_con]->toJson());
-        l_MyJson.insert(m_Connectables[i_con]->getSerializableName(), l_Array);
-    }
-
-    return l_MyJson;
+    return this->getContentModel().toJson();
 }

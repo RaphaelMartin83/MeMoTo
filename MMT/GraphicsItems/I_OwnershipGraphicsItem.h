@@ -5,6 +5,8 @@
 
 #include <GraphicsItems/I_ConfigurableConnectorGraphicsItem.h>
 
+#include <Model/OwnershipModel.h>
+
 // A connector whose origin owns its destination: has a tip on the owner, and the names of the attributes
 class I_OwnershipGraphicsItem:
         public I_ConfigurableConnectorGraphicsItem
@@ -16,6 +18,7 @@ public:
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
+            OwnershipModel* p_Model,
             Qt::GlobalColor p_TipColor);
     I_OwnershipGraphicsItem(
             const I_Connectable* p_ConnectFrom,
@@ -24,9 +27,11 @@ public:
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath,
+            OwnershipModel* p_Model,
             Qt::GlobalColor p_TipColor);
     I_OwnershipGraphicsItem(const QJsonObject& p_JsonObject,
             I_ConnectableContainer* p_Container,
+            OwnershipModel* p_Model,
             Qt::GlobalColor p_TipColor);
 
     void setAttributeNames(QList<QString> p_AttributeNames);
@@ -41,18 +46,17 @@ public:
     void applyConfiguration();
 
     // I_Serializable
-    QJsonObject toJson() const;
     void fromJson(const QJsonObject& p_Json);
 
 private:
-    void readAttributes(const QJsonObject& p_Json);
     void setupTip();
     void setupLabel();
     void refreshDisplay();
 
     void clear();
 
-    QList<QString> m_AttributeNames;
+    // Belongs to I_GraphicsItem
+    OwnershipModel* m_Model;
 
     Qt::GlobalColor m_TipColor;
     QGraphicsTextItem* m_Text;

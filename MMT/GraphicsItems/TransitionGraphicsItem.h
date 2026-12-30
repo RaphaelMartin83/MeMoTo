@@ -9,6 +9,8 @@
 #include <GraphicsItems/I_ArrowGraphicsItem.h>
 #include <GraphicsItems/TransitionGraphicsLabel.h>
 
+#include <Model/TransitionModel.h>
+
 class TransitionGraphicsItem:
         public I_ArrowGraphicsItem
 {
@@ -51,7 +53,6 @@ public:
     void applyConfiguration();
 
     // I_Serializable
-    virtual QJsonObject toJson() const;
     void fromJson(const QJsonObject& p_Json);
     QString getSerializableName() const;
 
@@ -61,10 +62,8 @@ private:
     void setupLabel();
     void refreshDisplay();
 
-    QString m_Guard;
-    QString m_Event;
-    QString m_Action;
-    QString m_Stereotype;
+    // Belongs to I_GraphicsItem
+    TransitionModel* m_Model;
 
     TransitionGraphicsLabel* m_Text;
     QPoint m_LabelPosition;

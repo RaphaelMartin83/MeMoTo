@@ -9,6 +9,8 @@
 
 #include <CommonGraphics/HandleGraphicsItem.h>
 
+#include <Model/ChoiceModel.h>
+
 class ChoiceGraphicsItem:
         public I_Connectable,
         public I_Configurable
@@ -48,7 +50,6 @@ public:
     void applyConfiguration();
 
     // I_Serializable
-    QJsonObject toJson() const;
     void fromJson(const QJsonObject& p_Json);
     QString getSerializableName() const;
 
@@ -61,8 +62,8 @@ private:
     void selectAllHandles();
     void selectHandlesOnSide(eConnectDirection p_Side);
 
-    unsigned short m_Width;
-    unsigned short m_Height;
+    // Belongs to I_GraphicsItem
+    ChoiceModel* m_Model;
 
     bool m_isFullySelected;
     eConnectDirection m_SelectedHandlesDirection;
@@ -74,8 +75,6 @@ private:
     HandleGraphicsItem* m_SelectedHandle;
     HandleGraphicsItem* m_SelectedHandleForConnectionFrom;
     HandleGraphicsItem* m_SelectedHandleForConnectionTo;
-
-    QString m_Name;
 };
 
 #endif // CHOICEGRAPHICSITEM_H

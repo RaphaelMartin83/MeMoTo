@@ -321,6 +321,33 @@ void TestConnector::rerouteAuto()
              << QPoint(1500, 1000) << QPoint(1900, 1000));
 }
 
+void TestConnector::model()
+{
+    Fixture f;
+    QScopedPointer<RoutedConnector> l_Connector(f.create(Path() << QPoint(1500, 1300)));
+
+    // The model follows what happens to the items and to the path
+    f.m_To->rerollID();
+    f.m_To->move(QPoint(2000, 1200));
+    l_Connector->reroute();
+    l_Connector->setPath(1U, QPoint(1600, 1400));
+
+    const ConnectorModel& l_Model = dynamic_cast<const ConnectorModel&>(l_Connector->getModel());
+    QCOMPARE(l_Model.m_ID, l_Connector->getID());
+    QCOMPARE(l_Model.m_From.m_ItemID, f.m_From->getID());
+    QCOMPARE(l_Model.m_From.m_Direction, s_Right);
+    QCOMPARE(l_Model.m_To.m_ItemType, QString("Fake"));
+    QCOMPARE(l_Model.m_To.m_ItemID, f.m_To->getID());
+    QCOMPARE(l_Model.m_To.m_Direction, s_Left);
+    QVERIFY(l_Model.m_isPathForced);
+    QCOMPARE(l_Model.m_ForcedPath, Path() << QPoint(1600, 1400));
+
+    l_Connector->route(QPoint(1100, 1000), QPoint(1900, 1200));
+    l_Connector->getModel();
+    QVERIFY(!l_Model.m_isPathForced);
+    QVERIFY(l_Model.m_ForcedPath.isEmpty());
+}
+
 void TestConnector::json()
 {
     Fixture f;

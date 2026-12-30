@@ -8,12 +8,14 @@
 #include <QPoint>
 
 #include <Engine/I_ContainerGraphicsItem.h>
-#include <Engine/ConnectionDefinitions.h>
+#include <Model/ConnectionDefinitions.h>
 #include <Engine/GridReferential.h>
 
 #include <CommonGraphics/GraphicsRoundedRectItem.h>
 #include <CommonGraphics/HandleGraphicsItem.h>
 #include <CommonGraphics/DoubleArrowGraphicsItem.h>
+
+#include <Model/BoxModel.h>
 
 static const unsigned short DEFAULT_SQUARE_WIDTH =
         static_cast<unsigned short>(GridReferential::getGridDistance(140U));
@@ -26,8 +28,9 @@ class I_SquarishGraphicsItem:
 public:
     I_SquarishGraphicsItem(const QPoint& p_Pos, const QString& p_Name,
                             unsigned short p_Width = DEFAULT_SQUARE_WIDTH,
-                            unsigned short p_Height = DEFAULT_SQUARE_HEIGHT);
-    I_SquarishGraphicsItem(const QJsonObject& p_JSon);
+                            unsigned short p_Height = DEFAULT_SQUARE_HEIGHT,
+                            BoxModel* p_Model = nullptr);
+    I_SquarishGraphicsItem(const QJsonObject& p_JSon, BoxModel* p_Model = nullptr);
     ~I_SquarishGraphicsItem();
 
     // I'm a graphic class after all
@@ -74,18 +77,14 @@ public:
     virtual QString getConnectableName() const;
 
     // I_Serializable
-    QJsonObject toJson() const;
     void fromJson(const QJsonObject& p_Json);
 
     // I_GraphicsItem overrides
     virtual void setPlan(unsigned short p_Plan);
 
 private:
-    // Square
-    QString m_Name;
-    QPoint m_Pos;
-    unsigned short m_Width;
-    unsigned short m_Height;
+    // Belongs to I_GraphicsItem
+    BoxModel* m_Model;
 
     // Basic graphics
     GraphicsRoundedRectItem* m_Rect;
