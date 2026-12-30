@@ -1,6 +1,7 @@
 #include <TestConfigWidget.h>
 
 #include <CommonGraphics/ConfigWidget.h>
+#include <Engine/I_ConfigurationDisplayer.h>
 
 QTEST_MAIN(TestConfigWidget)
 
@@ -108,4 +109,19 @@ void TestConfigWidget::reuseAfterDelete()
     ConfigWidget::getInstance();
 
     QVERIFY(nullptr != ConfigWidget::m_ContentsStack);
+}
+
+void TestConfigWidget::displaysForEngine()
+{
+    FakeContent l_Content;
+    ConfigWidget::getInstance();
+    I_ConfigurationDisplayer::open(&l_Content);
+    QVERIFY(l_Content.isVisible());
+    I_ConfigurationDisplayer::close();
+    QVERIFY(!l_Content.isVisible());
+
+    // Not used anymore once deleted
+    ConfigWidget::deleteInstance();
+    I_ConfigurationDisplayer::open(&l_Content);
+    QVERIFY(!l_Content.isVisible());
 }

@@ -41,7 +41,9 @@ public:
     static void getApplicationData(QJsonObject& p_rData);
     static void setApplicationData(const QJsonObject& p_Data);
 
+    // I_DiagramListener
     void diagramChanged();
+    void diagramRestored();
 
     bool hasChangesUnsaved() const;
 

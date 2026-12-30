@@ -4,10 +4,9 @@
 #include <QGraphicsScene>
 #include <QJsonObject>
 
-#include <ConfigurationContexts/FindConfiguration.h>
-#include <CommonGraphics/ConfigWidget.h>
 #include <Engine/DiagramGraphicsView.h>
 #include <Engine/I_DiagramListener.h>
+#include <Engine/I_FindConfigurationListener.h>
 
 #include "I_ToolBox.h"
 #include "I_ToolSwitcherListener.h"
@@ -69,7 +68,7 @@ public:
     void addSelectable(I_Selectable* p_Selectable);
     void addConnectable(I_Connectable* p_Connectable);
     void addContainer(I_ContainersContainer* p_Container);
-    void addConnector(GraphicConnector* p_Connector);
+    void addConnector(I_Connector* p_Connector);
     void deleteConnectorAt(unsigned int p_ConnectableNumber);
     void deleteConnectableConnections(I_Connectable* p_Connectable);
     bool isConnectableContainerAtPos(QPoint p_Pos) const {return true;}
@@ -82,7 +81,6 @@ public:
      * Find into diagram feature
     **/
     QStringList getDiagramTypes();
-    void find();
 
     // FindCongigurationListener
     QStringList getFieldsOfType(QString p_Type);

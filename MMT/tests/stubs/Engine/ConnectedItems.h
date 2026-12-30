@@ -4,6 +4,7 @@
 // Two items of a diagram and the connector to test between them, with what is common to every
 // kind of connector
 
+#include <CommonGraphics/ConfigWidget.h>
 #include <QtTest>
 
 #include <ToolBoxScenes/SMToolBoxScene.h>

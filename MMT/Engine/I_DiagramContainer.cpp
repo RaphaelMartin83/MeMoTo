@@ -4,15 +4,10 @@
 #include <QFile>
 #include <QtSvg/QSvgGenerator>
 
-#include <MeMoToApplication.h>
-#include <MeMoToThemeDefinition.h>
-
+#include <Engine/I_ConfigurationDisplayer.h>
 #include <Engine/I_DiagramContainer.h>
 #include <Engine/MeMoToLoader.h>
-
-#include <Sharing/SharingManager.h>
-
-static FindConfiguration* s_FindConfigurationContext = nullptr;
+#include <Engine/MeMoToThemeDefinition.h>
 
 I_DiagramContainer::I_DiagramContainer():
       m_Connectors()
@@ -44,12 +39,16 @@ void I_DiagramContainer::registerDiagramListener(I_DiagramListener* listener)
 void I_DiagramContainer::undo()
 {
     I_Undoable::undo();
-    SharingManager::getInstance().pushModifications();
+
+    Q_ASSERT(nullptr != m_Listener);
+    m_Listener->diagramRestored();
 }
 void I_DiagramContainer::redo()
 {
     I_Undoable::redo();
-    SharingManager::getInstance().pushModifications();
+
+    Q_ASSERT(nullptr != m_Listener);
+    m_Listener->diagramRestored();
 }
 
 void I_DiagramContainer::changed(I_GraphicsItem* p_WhoChanged)
@@ -58,7 +57,6 @@ void I_DiagramContainer::changed(I_GraphicsItem* p_WhoChanged)
 
     Q_ASSERT(nullptr != m_Listener);
     m_Listener->diagramChanged();
-    SharingManager::getInstance().pushModifications();
 }
 
 QList<I_Connector*> I_DiagramContainer::getAllConnectors() const
@@ -175,7 +173,7 @@ void I_DiagramContainer::escapePressed()
         this->getFromConnectable()->unselectForConnection();
         this->setFromConnectable(nullptr);
     }
-    ConfigWidget::close();
+    I_ConfigurationDisplayer::close();
 }
 int I_DiagramContainer::printPressed(QString p_OutputFile)
 {
@@ -423,7 +421,7 @@ void I_DiagramContainer::addContainer(I_ContainersContainer* p_Container)
     this->addItem(dynamic_cast<QGraphicsItem*>(p_Container));
     this->rerouteConnections();
 }
-void I_DiagramContainer::addConnector(GraphicConnector* p_Connector)
+void I_DiagramContainer::addConnector(I_Connector* p_Connector)
 {
     this->addItem(p_Connector);
     m_Connectors.append(p_Connector);
@@ -556,26 +554,6 @@ QStringList I_DiagramContainer::getDiagramTypes()
     return l_Ret;
 }
 
-void I_DiagramContainer::find()
-{
-    if( nullptr == s_FindConfigurationContext )
-    {
-        s_FindConfigurationContext = new FindConfiguration();
-    }
-
-    // Get all diagram data
-    QJsonObject l_JsonData = this->toJson();
-    if( !l_JsonData.isEmpty() )
-    {
-        // Parse diagram data into types
-        s_FindConfigurationContext->registerConfigListener(this);
-        s_FindConfigurationContext->setSelectableTypes(this->getDiagramTypes());
-        s_FindConfigurationContext->updateOccurencesList();
-
-        ConfigWidget::open(s_FindConfigurationContext);
-    }
-}
-
 QStringList I_DiagramContainer::getFieldsOfType(QString p_Type)
 {
     QStringList l_Ret;
@@ -688,14 +666,14 @@ void I_DiagramContainer::findConfigurationValidated(QString p_Type,
                 unsigned int p_selectionOffset)
 {
     // Close before opening selection
-    ConfigWidget::close();
+    I_ConfigurationDisplayer::close();
 
     this->focusOnItem(p_Type, p_Field, p_Data, p_selectionOffset, true);
 }
 
 void I_DiagramContainer::findConfigurationCanceled()
 {
-    ConfigWidget::close();
+    I_ConfigurationDisplayer::close();
 }
 
 void I_DiagramContainer::clearAll()

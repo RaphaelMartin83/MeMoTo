@@ -1,9 +1,8 @@
 #ifndef I_TOOLLISTENER_H
 #define I_TOOLLISTENER_H
 
+#include "I_Connector.h"
 #include "I_Undoable.h"
-
-#include <CommonGraphics/GraphicConnector.h>
 
 class I_ContainerGraphicsItem;
 
@@ -12,7 +11,7 @@ class I_ToolListener:
 {
 public:
     // Elements creation
-    virtual void addConnector(GraphicConnector* p_Connector) = 0;
+    virtual void addConnector(I_Connector* p_Connector) = 0;
     virtual void changed(I_GraphicsItem* p_WhoChanged) = 0;
 };
 

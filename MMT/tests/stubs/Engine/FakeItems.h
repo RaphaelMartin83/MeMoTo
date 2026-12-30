@@ -3,6 +3,7 @@
 
 // Minimal implementations of the Engine interfaces, for the tests linked with the product
 
+#include <CommonGraphics/HandleGraphicsItem.h>
 #include <Engine/I_Connectable.h>
 #include <Engine/I_Connector.h>
 #include <Engine/I_ContainerGraphicsItem.h>
@@ -88,7 +89,10 @@ public:
 
     // I_Connectable
     virtual QString getConnectableType() const { return m_Type; }
-    virtual const QList<HandleGraphicsItem*>& getConnectableHandles() const { return m_Handles; }
+    virtual QList<I_ConnectionHandle*> getConnectableHandles() const
+    {
+        return QList<I_ConnectionHandle*>(m_Handles.begin(), m_Handles.end());
+    }
     virtual QString getConnectableName() const { return m_Name; }
 
     // I_Serializable
@@ -160,14 +164,14 @@ typedef FakeItem<FakeConnectorBase> FakeConnector;
 class FakeToolListener: public I_ToolSwitcherListener
 {
 public:
-    virtual void addConnector(GraphicConnector* p_Connector) { m_Added.append(p_Connector); }
+    virtual void addConnector(I_Connector* p_Connector) { m_Added.append(p_Connector); }
     virtual void changed(I_GraphicsItem*) { m_changedCount++; }
     virtual void toolChanged() { m_toolChangedCount++; }
     virtual QList<I_Connector*> getAllConnectors() const { return m_Connectors; }
     virtual void fromJson(const QJsonObject& p_Json) { m_LastJson = p_Json; }
     virtual QString getSerializableName() const { return "FakeToolListener"; }
 
-    QList<GraphicConnector*> m_Added;
+    QList<I_Connector*> m_Added;
     QList<I_Connector*> m_Connectors;
     QJsonObject m_LastJson;
     unsigned int m_changedCount = 0U;

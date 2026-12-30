@@ -5,12 +5,14 @@
 #include <QGraphicsSceneMouseEvent>
 #include <QTemporaryDir>
 
+#include <CommonGraphics/ConfigWidget.h>
 #include <Engine/MeMoToLoader.h>
 #include <GraphicsItems/ChoiceGraphicsItem.h>
 #include <GraphicsItems/StateGraphicsItem.h>
 #include <GraphicsItems/TransitionGraphicsItem.h>
 #include <ToolBoxScenes/SMToolBoxScene.h>
 
+#include <tests/stubs/Engine/ConfigurationDisplayerStub.h>
 #include <tests/stubs/Engine/FakeDiagram.h>
 #include <tests/stubs/Engine/FakeItems.h>
 
@@ -342,6 +344,19 @@ void TestI_DiagramContainer::jsonContainer()
     QCOMPARE(l_After["Width"].toInt(), l_Before["Width"].toInt());
 }
 
+void TestI_DiagramContainer::undoRedoAreNotified()
+{
+    Diagram l_Diagram;
+    l_Diagram.changed(nullptr);
+    QCOMPARE(l_Diagram.m_changedCount, 1U);
+    QCOMPARE(l_Diagram.m_restoredCount, 0U);
+
+    l_Diagram.undo();
+    l_Diagram.redo();
+    QCOMPARE(l_Diagram.m_changedCount, 1U);
+    QCOMPARE(l_Diagram.m_restoredCount, 2U);
+}
+
 void TestI_DiagramContainer::undoRedo()
 {
     Diagram l_Diagram;
@@ -466,21 +481,15 @@ void TestI_DiagramContainer::view()
     QVERIFY(isNear(center(l_View), QPoint(2000, 3000)));
 }
 
-void TestI_DiagramContainer::findOpensConfiguration()
+void TestI_DiagramContainer::findClosesConfiguration()
 {
-    const QLayout* l_Opened = ConfigWidget::getInstance().layout();
-
-    // Nothing to find
-    Diagram l_Empty;
-    l_Empty.find();
-    QCOMPARE(l_Opened->count(), 0);
-
     Fixture f;
-    f.m_Diagram.find();
-    QCOMPARE(l_Opened->count(), 1);
-    QVERIFY(nullptr != dynamic_cast<FindConfiguration*>(l_Opened->itemAt(0)->widget()));
+    ConfigurationDisplayerStub l_Displayer;
+
     f.m_Diagram.findConfigurationCanceled();
-    QCOMPARE(l_Opened->count(), 0);
+    QCOMPARE(l_Displayer.m_closeCount, 1U);
+    f.m_Diagram.findConfigurationValidated("State", "Name", "Unknown", 0U);
+    QCOMPARE(l_Displayer.m_closeCount, 2U);
 }
 
 void TestI_DiagramContainer::findData()

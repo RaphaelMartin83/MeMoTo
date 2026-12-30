@@ -1,5 +1,6 @@
 #include <TestClassGraphicsItem.h>
 
+#include <CommonGraphics/ConfigWidget.h>
 #include <ConfigurationContexts/ClassConfiguration.h>
 #include <GraphicsItems/ClassGraphicsItem.h>
 

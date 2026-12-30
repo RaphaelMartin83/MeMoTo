@@ -1,7 +1,7 @@
 #ifndef CLASSGRAPHICSITEM_H
 #define CLASSGRAPHICSITEM_H
 
-#include <Engine/I_ClassGraphicsItem.h>
+#include <GraphicsItems/I_ClassGraphicsItem.h>
 #include <Engine/I_Configurable.h>
 
 class ClassGraphicsItem:

@@ -3,6 +3,7 @@
 
 // A diagram for the tests linked with the product, using the tools of the given toolbox
 
+#include <CommonGraphics/ConfigWidget.h>
 #include <Engine/I_DiagramContainer.h>
 
 template <class TOOLBOX> class FakeDiagram: public I_DiagramContainer, public I_DiagramListener
@@ -19,6 +20,7 @@ public:
 
     // I_DiagramListener
     virtual void diagramChanged() { m_changedCount++; }
+    virtual void diagramRestored() { m_restoredCount++; }
 
     // I_DiagramContainer
     virtual I_ToolBox* getToolBox() { return &m_ToolBox; }
@@ -29,6 +31,7 @@ public:
     virtual QString getSerializableName() const { return "FakeDiagram"; }
 
     unsigned int m_changedCount = 0U;
+    unsigned int m_restoredCount = 0U;
 
 private:
     TOOLBOX m_ToolBox;

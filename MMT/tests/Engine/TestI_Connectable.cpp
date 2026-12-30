@@ -48,7 +48,10 @@ public:
                << new HandleGraphicsItem(QPoint(1000, 1100), eConnectionDirection_Bottom);
     }
     ~ManyHandles() { qDeleteAll(m_Many); }
-    virtual const QList<HandleGraphicsItem*>& getConnectableHandles() const { return m_Many; }
+    virtual QList<I_ConnectionHandle*> getConnectableHandles() const
+    {
+        return QList<I_ConnectionHandle*>(m_Many.begin(), m_Many.end());
+    }
 private:
     QList<HandleGraphicsItem*> m_Many;
 };
@@ -90,8 +93,8 @@ void TestI_Connectable::wouldYouConnect()
 void TestI_Connectable::selectForConnection()
 {
     FakeConnectable l_Item(s_Pos);
-    const HandleGraphicsItem* l_Left = l_Item.getConnectableHandles()[0];
-    const HandleGraphicsItem* l_Right = l_Item.getConnectableHandles()[1];
+    const HandleGraphicsItem* l_Left = static_cast<HandleGraphicsItem*>(l_Item.getConnectableHandles()[0]);
+    const HandleGraphicsItem* l_Right = static_cast<HandleGraphicsItem*>(l_Item.getConnectableHandles()[1]);
 
     QVERIFY(l_Item.selectForConnection(QPoint(890, 1000), eConnectionPoint_From));
     QVERIFY(l_Item.selectForConnection(QPoint(1110, 1000), eConnectionPoint_To));

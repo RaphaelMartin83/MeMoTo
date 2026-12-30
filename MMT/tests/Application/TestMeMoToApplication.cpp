@@ -1,12 +1,15 @@
 #include <TestMeMoToApplication.h>
 
 #include <QProcess>
+#include <QTcpServer>
 #include <QTemporaryDir>
+#include <QWebSocket>
 
 #include <Engine/ErrorDisplayer.h>
 #include <Engine/MeMoToLoader.h>
 #include <GraphicsItems/StateGraphicsItem.h>
 #include <MeMoToApplication.h>
+#include <Sharing/SharingManager.h>
 
 static const char* s_ChildVariable = "MEMOTO_TEST_CHILD";
 // Exit code of the children which had to be stopped, because they entered into the event loop
@@ -289,6 +292,30 @@ void TestMeMoToApplication::changes()
     s_Application->saveDiagrams();
     QVERIFY(!s_Application->hasChangesUnsaved());
     QVERIFY(!window()->windowTitle().endsWith("*"));
+}
+
+void TestMeMoToApplication::changesAreShared()
+{
+    QTcpServer l_FreePort;
+    QVERIFY(l_FreePort.listen(QHostAddress::LocalHost));
+    const quint16 l_Port = l_FreePort.serverPort();
+    l_FreePort.close();
+    SharingManager::getInstance().start("127.0.0.1", l_Port);
+
+    int l_receivedCount = 0;
+    QWebSocket l_Client;
+    QObject::connect(&l_Client, &QWebSocket::binaryMessageReceived, [&l_receivedCount]() { l_receivedCount++; });
+    l_Client.open(QUrl(QString("ws://127.0.0.1:%1").arg(l_Port)));
+    QTRY_COMPARE(l_receivedCount, 1);
+
+    window()->getCurrentDiagram()->changed(nullptr);
+    QTRY_COMPARE(l_receivedCount, 2);
+    window()->getCurrentDiagram()->undo();
+    QTRY_COMPARE(l_receivedCount, 3);
+    window()->getCurrentDiagram()->redo();
+    QTRY_COMPARE(l_receivedCount, 4);
+
+    SharingManager::getInstance().sharingStopped();
 }
 
 void TestMeMoToApplication::closeAsked()

@@ -5,6 +5,8 @@
 #include <QGraphicsScene>
 #include <QGraphicsRectItem>
 #include <QGridLayout>
+#include <QLabel>
+#include <QMimeData>
 #include <QPushButton>
 #include <QMenuBar>
 #include <QSplitter>
@@ -98,6 +100,7 @@ private:
     void changeEvent(QEvent* p_Event) override;
     void savePressed(bool p_alwaysOpen=false);
     void loadPressed(bool p_alwaysOpen=false);
+    void findPressed();
 
     QLabel* m_DropFileLabel;
 

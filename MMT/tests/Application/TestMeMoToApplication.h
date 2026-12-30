@@ -17,6 +17,7 @@ private slots:
     void loadFailure();
     void displayModeTick();
     void changes();
+    void changesAreShared();
     void closeAsked();
     void outputSvg_data();
     void outputSvg();

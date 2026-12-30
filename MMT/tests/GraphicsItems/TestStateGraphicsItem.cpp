@@ -1,5 +1,6 @@
 #include <TestStateGraphicsItem.h>
 
+#include <CommonGraphics/ConfigWidget.h>
 #include <ConfigurationContexts/StateConfiguration.h>
 #include <GraphicsItems/StateGraphicsItem.h>
 

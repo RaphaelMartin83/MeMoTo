@@ -69,7 +69,7 @@ public:
 
     // I_Connectable
     // NOTE: getConnectableType is not implemented because this object shall not be used
-    const QList<HandleGraphicsItem*>& getConnectableHandles() const;
+    QList<I_ConnectionHandle*> getConnectableHandles() const;
     QRect getCollisionRectangle() const;
     virtual QString getConnectableName() const;
 

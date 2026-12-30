@@ -55,6 +55,7 @@ Note: The sharing feature works like when hosting a videogame. The person with d
 - You need to implement I_DiagramContainer
 - You need to be composed of a toolbox, itself implementing I_ToolBox
 - Check SMDiagramScene and SMToolBoxScene for an example
+- Engine is the base of the other folders and must not include them, it uses interfaces instead (checked by TestEngineDependencies)
 - You can create your tools and items implementing I_Tool and the item type you want
 - Plug your diagram into MeMoToApplication::createDiagrams() method, you're good to go!
 

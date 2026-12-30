@@ -3,7 +3,7 @@
 #include <QDebug>
 
 #include <Engine/ErrorDisplayer.h>
-#include <CommonGraphics/ConfigWidget.h>
+#include <Engine/I_ConfigurationDisplayer.h>
 
 QGridLayout* ErrorDisplayer::m_Layout = nullptr;
 QPushButton* ErrorDisplayer::m_CopyButton = nullptr;
@@ -61,7 +61,7 @@ void ErrorDisplayer::displayError(const QString& p_ErrorTitle,
 
     m_NameLabel->setMaximumHeight(50);
 
-    ConfigWidget::open(s_Me);
+    I_ConfigurationDisplayer::open(s_Me);
 }
 
 void ErrorDisplayer::setFocusOnFirstZone()
@@ -71,7 +71,7 @@ void ErrorDisplayer::setFocusOnFirstZone()
 
 void ErrorDisplayer::OKPressed()
 {
-    ConfigWidget::close();
+    I_ConfigurationDisplayer::close();
 }
 
 void ErrorDisplayer::CopyPressed()

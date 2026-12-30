@@ -1,5 +1,6 @@
 #include <TestChoiceGraphicsItem.h>
 
+#include <CommonGraphics/ConfigWidget.h>
 #include <ConfigurationContexts/ChoiceConfiguration.h>
 #include <GraphicsItems/ChoiceGraphicsItem.h>
 
@@ -17,9 +18,9 @@ struct Fixture
     int selectedHandles() const
     {
         int l_Ret = 0;
-        for( HandleGraphicsItem* i_handle: m_Choice->getConnectableHandles() )
+        for( I_ConnectionHandle* i_handle: m_Choice->getConnectableHandles() )
         {
-            l_Ret += i_handle->isSelected() ? 1 : 0;
+            l_Ret += static_cast<HandleGraphicsItem*>(i_handle)->isSelected() ? 1 : 0;
         }
         return l_Ret;
     }

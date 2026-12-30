@@ -2,6 +2,7 @@
 #include <QFile>
 
 #include <Engine/MeMoToLoader.h>
+#include <CommonGraphics/ConfigWidget.h>
 #include <Sharing/SharingManager.h>
 
 #include <DiagramScenes/ClassDiagramScene.h>
@@ -42,6 +43,12 @@ MeMoToApplication::MeMoToApplication(int& argc, char** argv):
 
 int MeMoToApplication::exec()
 {
+    if( ("" == MeMoToApplication::getPNGToCreate()) && !isServer() )
+    {
+        // Loading may have errors to display, before the window is created
+        ConfigWidget::getInstance();
+    }
+
     createDiagrams();
     const bool l_isLoaded = loadFileIfNeeded();
 
@@ -174,6 +181,12 @@ void MeMoToApplication::diagramChanged()
 {
     m_hasChangesUnsaved = true;
     sm_MW->updateTitle();
+    SharingManager::getInstance().pushModifications();
+}
+
+void MeMoToApplication::diagramRestored()
+{
+    SharingManager::getInstance().pushModifications();
 }
 
 bool MeMoToApplication::hasChangesUnsaved() const

@@ -2,6 +2,7 @@
 #include <QWidget>
 
 #include <Engine/I_ConfigurationContent.h>
+#include <Engine/I_ConfigurationDisplayer.h>
 
 #include "ConfigWidget.h"
 
@@ -9,6 +10,15 @@ QWidget* ConfigWidget::m_Me = nullptr;
 QGridLayout* ConfigWidget::m_Layout = nullptr;
 QList<I_ConfigurationContent*>* ConfigWidget::m_ContentsStack = new QList<I_ConfigurationContent*>();
 bool ConfigWidget::m_isInit = false;
+
+// What Engine sees of this widget
+class ConfigWidgetDisplayer: public I_ConfigurationDisplayer
+{
+public:
+    virtual void openContent(I_ConfigurationContent* p_Content) { ConfigWidget::open(p_Content); }
+    virtual void closeContent() { ConfigWidget::close(); }
+};
+static ConfigWidgetDisplayer s_Displayer;
 
 ConfigWidget::ConfigWidget()
 {
@@ -36,6 +46,8 @@ QWidget& ConfigWidget::getInstance()
         }
 
         m_isInit = true;
+
+        I_ConfigurationDisplayer::registerDisplayer(&s_Displayer);
     }
     return *m_Me;
 }
@@ -43,6 +55,8 @@ void ConfigWidget::deleteInstance()
 {
     if( m_isInit )
     {
+        I_ConfigurationDisplayer::registerDisplayer(nullptr);
+
         Q_ASSERT(nullptr != m_ContentsStack);
         delete m_ContentsStack;
         m_ContentsStack = nullptr;

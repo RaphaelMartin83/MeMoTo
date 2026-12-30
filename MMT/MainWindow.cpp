@@ -17,6 +17,7 @@
 #include <ConfigurationContexts/LoadFileConfiguration.h>
 #include <ConfigurationContexts/CloseWithoutSavingConfiguration.h>
 #include <ConfigurationContexts/PrintImageConfiguration.h>
+#include <ConfigurationContexts/FindConfiguration.h>
 
 #include <Sharing/SharingManager.h>
 
@@ -32,6 +33,7 @@ static SaveFileConfiguration* s_SaveFileConfiguration = nullptr;
 static LoadFileConfiguration* s_LoadFileConfiguration = nullptr;
 static CloseWithoutSavingConfiguration* s_CloseConfiguration = nullptr;
 static PrintImageConfiguration* s_PrintImageConfiguration = nullptr;
+static FindConfiguration* s_FindConfiguration = nullptr;
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -264,7 +266,7 @@ void MainWindow::shareMenuClicked()
 }
 void MainWindow::findMenuClicked()
 {
-    m_Diagrams[m_CurrentDiagramID]->find();
+    this->findPressed();
 }
 void MainWindow::printMenuClicked()
 {
@@ -604,7 +606,7 @@ void MainWindow::keyPressEvent(QKeyEvent* p_Event)
     }
     else if( p_Event->matches(QKeySequence::Find) )
     {
-        m_Diagrams[m_CurrentDiagramID]->find();
+        this->findPressed();
     }
     else if( p_Event->matches(QKeySequence::New) )
     {
@@ -657,6 +659,26 @@ void MainWindow::savePressed(bool p_alwaysOpen)
         s_SaveFileConfiguration->setFileName("MyClass");
         ConfigWidget::open(s_SaveFileConfiguration);
     }
+}
+
+void MainWindow::findPressed()
+{
+    I_DiagramContainer* l_Diagram = this->getCurrentDiagram();
+    if( l_Diagram->toJson().isEmpty() )
+    {
+        // Nothing to find
+        return;
+    }
+
+    if( nullptr == s_FindConfiguration )
+    {
+        s_FindConfiguration = new FindConfiguration();
+    }
+    s_FindConfiguration->registerConfigListener(l_Diagram);
+    s_FindConfiguration->setSelectableTypes(l_Diagram->getDiagramTypes());
+    s_FindConfiguration->updateOccurencesList();
+
+    ConfigWidget::open(s_FindConfiguration);
 }
 
 void MainWindow::loadPressed(bool p_alwaysOpen)

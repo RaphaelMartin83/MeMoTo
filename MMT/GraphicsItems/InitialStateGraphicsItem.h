@@ -37,7 +37,7 @@ public:
 
     // I_Connectable interface
     virtual QString getConnectableType() const;
-    virtual const QList<HandleGraphicsItem*>& getConnectableHandles() const;
+    virtual QList<I_ConnectionHandle*> getConnectableHandles() const;
     virtual QRect getCollisionRectangle() const;
     virtual QString getConnectableName() const;
 

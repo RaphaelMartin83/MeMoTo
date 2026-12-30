@@ -109,7 +109,10 @@ public:
         }
     }
     ~ManyHandles() { qDeleteAll(m_Many); }
-    virtual const QList<HandleGraphicsItem*>& getConnectableHandles() const { return m_Many; }
+    virtual QList<I_ConnectionHandle*> getConnectableHandles() const
+    {
+        return QList<I_ConnectionHandle*>(m_Many.begin(), m_Many.end());
+    }
 private:
     QList<HandleGraphicsItem*> m_Many;
 };

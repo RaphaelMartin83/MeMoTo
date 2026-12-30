@@ -4,6 +4,7 @@
 #include <QTemporaryDir>
 #include <QTemporaryFile>
 
+#include <CommonGraphics/ConfigWidget.h>
 #include <ConfigurationContexts/CloseWithoutSavingConfiguration.h>
 #include <ConfigurationContexts/FindConfiguration.h>
 #include <ConfigurationContexts/LoadFileConfiguration.h>
@@ -423,6 +424,10 @@ void TestMainWindow::redoNothing()
 
 void TestMainWindow::find()
 {
+    // Nothing to find
+    triggerMenu("Find");
+    QVERIFY(nullptr == opened<FindConfiguration>());
+
     addState(QPoint(1000, 1000));
     triggerMenu("Find");
     QVERIFY(nullptr != opened<FindConfiguration>());

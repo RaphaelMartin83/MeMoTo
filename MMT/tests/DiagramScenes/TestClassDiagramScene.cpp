@@ -10,6 +10,7 @@ class ChangeCounter: public I_DiagramListener
 {
 public:
     virtual void diagramChanged() { m_count++; }
+    virtual void diagramRestored() {}
     unsigned int m_count = 0U;
 };
 

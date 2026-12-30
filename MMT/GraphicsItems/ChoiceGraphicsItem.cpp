@@ -413,9 +413,9 @@ QString ChoiceGraphicsItem::getConnectableType() const
 {
     return CHOICE_CONNECTABLE_TYPE;
 }
-const QList<HandleGraphicsItem*>& ChoiceGraphicsItem::getConnectableHandles() const
+QList<I_ConnectionHandle*> ChoiceGraphicsItem::getConnectableHandles() const
 {
-    return m_Handles;
+    return QList<I_ConnectionHandle*>(m_Handles.begin(), m_Handles.end());
 }
 QRect ChoiceGraphicsItem::getCollisionRectangle() const
 {

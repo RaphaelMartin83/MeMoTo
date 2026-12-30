@@ -23,11 +23,12 @@ private slots:
     void json();
     void jsonContainer();
     void undoRedo();
+    void undoRedoAreNotified();
     void connectorWithoutEnds();
     void deleteSeveralChildren();
     void print();
     void view();
-    void findOpensConfiguration();
+    void findClosesConfiguration();
     void findData();
     void focusOnItem_data();
     void focusOnItem();

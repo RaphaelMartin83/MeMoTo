@@ -7,9 +7,9 @@ QTEST_MAIN(TestInitialStateGraphicsItem)
 static int selectedHandles(const InitialStateGraphicsItem& p_Item)
 {
     int l_Ret = 0;
-    for( HandleGraphicsItem* i_handle: p_Item.getConnectableHandles() )
+    for( I_ConnectionHandle* i_handle: p_Item.getConnectableHandles() )
     {
-        l_Ret += i_handle->isSelected() ? 1 : 0;
+        l_Ret += static_cast<HandleGraphicsItem*>(i_handle)->isSelected() ? 1 : 0;
     }
     return l_Ret;
 }

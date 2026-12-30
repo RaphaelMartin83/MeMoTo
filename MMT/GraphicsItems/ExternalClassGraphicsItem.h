@@ -1,7 +1,7 @@
 #ifndef EXTERNALCLASSGRAPHICSITEM_H
 #define EXTERNALCLASSGRAPHICSITEM_H
 
-#include <Engine/I_ClassGraphicsItem.h>
+#include <GraphicsItems/I_ClassGraphicsItem.h>
 #include <Engine/I_Configurable.h>
 
 class ExternalClassGraphicsItem:

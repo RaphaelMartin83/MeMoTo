@@ -260,9 +260,9 @@ QString InitialStateGraphicsItem::getConnectableType() const
 {
     return INITIAL_STATE_CONNECTABLE_NAME;
 }
-const QList<HandleGraphicsItem*>& InitialStateGraphicsItem::getConnectableHandles() const
+QList<I_ConnectionHandle*> InitialStateGraphicsItem::getConnectableHandles() const
 {
-    return m_Handles;
+    return QList<I_ConnectionHandle*>(m_Handles.begin(), m_Handles.end());
 }
 QRect InitialStateGraphicsItem::getCollisionRectangle() const
 {

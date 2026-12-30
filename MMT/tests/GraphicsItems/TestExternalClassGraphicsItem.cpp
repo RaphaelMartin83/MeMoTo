@@ -2,6 +2,7 @@
 
 #include <QTemporaryDir>
 
+#include <CommonGraphics/ConfigWidget.h>
 #include <ConfigurationContexts/ExternalClassConfiguration.h>
 #include <Engine/MeMoToLoader.h>
 #include <GraphicsItems/ClassGraphicsItem.h>

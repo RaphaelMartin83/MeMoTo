@@ -1,7 +1,7 @@
 #include <QJsonArray>
 
 #include "I_ClassGraphicsItem.h"
-#include "MeMoToThemeDefinition.h"
+#include <Engine/MeMoToThemeDefinition.h>
 
 static const unsigned short CLASS_TEXT_LABELS_HEIGHT = 15U;
 

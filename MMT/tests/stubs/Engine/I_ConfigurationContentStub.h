@@ -6,8 +6,6 @@
 #include <Engine/I_Configurable.h>
 #include <Engine/I_ConfigurationContent.h>
 
-#include <tests/stubs/CommonGraphics/ConfigWidgetStub.h>
-
 // The object being configured, counts what the configuration asks for
 class ConfigurableSpy: public I_Configurable
 {

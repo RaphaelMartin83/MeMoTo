@@ -3,7 +3,7 @@
 #include <QTextOption>
 
 #include <Engine/HumanReadableColor.h>
-#include <MeMoToThemeDefinition.h>
+#include <Engine/MeMoToThemeDefinition.h>
 
 #include "I_SquarishGraphicsItem.h"
 
@@ -318,9 +318,9 @@ void I_SquarishGraphicsItem::deleteHandles()
     m_Handles.clear();
 }
 
-const QList<HandleGraphicsItem*>& I_SquarishGraphicsItem::getConnectableHandles() const
+QList<I_ConnectionHandle*> I_SquarishGraphicsItem::getConnectableHandles() const
 {
-    return m_Handles;
+    return QList<I_ConnectionHandle*>(m_Handles.begin(), m_Handles.end());
 }
 QRect I_SquarishGraphicsItem::getCollisionRectangle() const
 {

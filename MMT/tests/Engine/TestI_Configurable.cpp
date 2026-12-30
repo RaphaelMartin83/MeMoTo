@@ -1,16 +1,19 @@
 #include <TestI_Configurable.h>
 
+#include <tests/stubs/Engine/ConfigurationDisplayerStub.h>
+
 QTEST_MAIN(TestI_Configurable)
 
 
 void TestI_Configurable::destructor()
 {
-    QVERIFY(false == ConfigWidget_isCloseCalled);
+    ConfigurationDisplayerStub l_Displayer;
 
     FakeConfigurable* fakeConfigurable = new FakeConfigurable();
+    QCOMPARE(l_Displayer.m_closeCount, 0U);
     delete fakeConfigurable;
 
-    QVERIFY(true == ConfigWidget_isCloseCalled);
+    QCOMPARE(l_Displayer.m_closeCount, 1U);
 }
 
 void TestI_Configurable::configIsCreatedOnce()
@@ -25,15 +28,24 @@ void TestI_Configurable::configIsCreatedOnce()
 
 void TestI_Configurable::closeConfiguration()
 {
+    ConfigurationDisplayerStub l_Displayer;
     FakeConfigurable l_Configurable;
 
     // Nothing to close as long as nothing has been configured
-    ConfigWidget_isCloseCalled = false;
     l_Configurable.closeConfiguration();
-    QVERIFY(false == ConfigWidget_isCloseCalled);
+    QCOMPARE(l_Displayer.m_closeCount, 0U);
 
     l_Configurable.getConfig<FakeConfigurationContent>().setVisible(true);
     l_Configurable.closeConfiguration();
-    QVERIFY(true == ConfigWidget_isCloseCalled);
+    QCOMPARE(l_Displayer.m_closeCount, 1U);
     QVERIFY(!l_Configurable.getConfig<FakeConfigurationContent>().isVisible());
+}
+
+void TestI_Configurable::withoutDisplayer()
+{
+    // As when running without a window
+    FakeConfigurable l_Configurable;
+    I_ConfigurationDisplayer::open(&l_Configurable.getConfig<FakeConfigurationContent>());
+    QVERIFY(!l_Configurable.getConfig<FakeConfigurationContent>().isVisible());
+    l_Configurable.closeConfiguration();
 }

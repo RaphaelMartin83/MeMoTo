@@ -15,6 +15,7 @@ private slots:
     void openTwice();
     void closeWithoutContent();
     void reuseAfterDelete();
+    void displaysForEngine();
 
 public:
     virtual void setFocusOnFirstZone()
