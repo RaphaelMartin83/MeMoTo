@@ -16,6 +16,7 @@ private slots:
     void switchDiagram();
     void toolsAreVisible();
     void toolsStartAtTheTop();
+    void selectedToolIsVisible();
     void switchDiagramKeys_data();
     void switchDiagramKeys();
     void toolKeys_data();

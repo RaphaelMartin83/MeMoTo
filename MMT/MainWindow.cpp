@@ -363,7 +363,7 @@ void MainWindow::initGUI(const QIcon& logo)
     m_ToolBoxView = new QGraphicsView();
     Q_ASSERT(nullptr != m_ToolBoxView);
     // The scroll bar must not hide the tools. Its width depends on the theme.
-    const int l_toolBoxWidth = 100 + m_ToolBoxView->verticalScrollBar()->sizeHint().width();
+    const int l_toolBoxWidth = 120 + m_ToolBoxView->verticalScrollBar()->sizeHint().width();
     m_ToolBoxView->setFixedWidth(l_toolBoxWidth);
     // Both buttons are as wide as the tools, with the space between them
     const int l_buttonWidth = (l_toolBoxWidth - 6) / 2;
@@ -490,12 +490,29 @@ void MainWindow::switchToContext(unsigned short p_ContextID, bool p_Force)
 
         m_Diagrams[m_CurrentDiagramID]->showDiagram();
         m_ToolBoxView->setScene(m_Diagrams[m_CurrentDiagramID]->getToolBox());
+        this->showFirstTools();
 
         this->updateTitle();
     }
     else
     {
         // Do nothing :)
+    }
+}
+
+void MainWindow::showFirstTools()
+{
+    // The view is centered by default
+    m_ToolBoxView->verticalScrollBar()->setValue(m_ToolBoxView->verticalScrollBar()->minimum());
+}
+void MainWindow::showEvent(QShowEvent* p_Event)
+{
+    QMainWindow::showEvent(p_Event);
+
+    // The view has just been given its size, which centers it again. Not when the window is only restored.
+    if( (nullptr != m_ToolBoxView) && !p_Event->spontaneous() )
+    {
+        this->showFirstTools();
     }
 }
 

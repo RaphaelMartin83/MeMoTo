@@ -106,6 +106,8 @@ private:
     void keyPressEvent(QKeyEvent* p_Event) override;
     void keyReleaseEvent(QKeyEvent* p_Event) override;
     void changeEvent(QEvent* p_Event) override;
+    void showEvent(QShowEvent* p_Event) override;
+    void showFirstTools();
     void savePressed(bool p_alwaysOpen=false);
     void loadPressed(bool p_alwaysOpen=false);
     void findPressed();

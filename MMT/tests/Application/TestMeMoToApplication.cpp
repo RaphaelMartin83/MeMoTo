@@ -1,6 +1,7 @@
 #include <TestMeMoToApplication.h>
 
 #include <QProcess>
+#include <QScrollBar>
 #include <QTcpServer>
 #include <QTemporaryDir>
 #include <QWebSocket>
@@ -72,6 +73,14 @@ static void tellIfDiagramIsVisible()
         {
             const QGraphicsView* l_View = l_Window->getCurrentDiagram()->getView();
             qDebug() << (l_View->items(l_View->viewport()->rect()).isEmpty() ? "Nothing is visible" : "Diagram is visible");
+            for( const QGraphicsView* i_view: l_Window->findChildren<QGraphicsView*>() )
+            {
+                const QScrollBar* l_Bar = i_view->verticalScrollBar();
+                if( (l_View != i_view) && (l_Bar->minimum() != l_Bar->value()) )
+                {
+                    qDebug() << "First tools are hidden";
+                }
+            }
         }
     }
 }
@@ -597,6 +606,7 @@ void TestMeMoToApplication::openMermaidFile()
     QCOMPARE(run(QStringList(l_Input), &l_Text), s_StillRunningWithoutFile);
     QVERIFY2(!l_Text.contains("Error is visible"), l_Text);
     QVERIFY2(l_Text.contains("Diagram is visible"), l_Text);
+    QVERIFY2(!l_Text.contains("First tools are hidden"), l_Text);
 
     // The exported diagram is the one of the file
     const QString l_Output = s_Dir->filePath("exported.mmd");

@@ -30,9 +30,8 @@ SMToolBoxScene::SMToolBoxScene():
     m_SelectionRect(nullptr)
   , m_ToolsList()
 {
-    this->setSceneRect(QRectF(
-                           s_border, s_border,
-                           s_sceneWidth - 2*s_border, s_heightPerTool*s_nbTools - 2*s_border));
+    // With some space above and below, so that the selection is visible around the first and the last tools
+    this->setSceneRect(QRectF(0, -s_border, s_sceneWidth, s_heightPerTool*s_nbTools + 2*s_border));
 
     // Mouse tool
     m_ToolsList.append(new MouseTool());

@@ -260,22 +260,27 @@ void TestMainWindow::toolsStartAtTheTop()
         QCOMPARE(l_Bar->value(), l_Bar->minimum());
     }
     s_Window->resize(l_Size);
+}
 
-    // As well when the window opens
-    MainWindow l_New;
-    l_New.initGUI(QIcon());
-    FirstDiagram l_Diagram;
-    l_New.addDiagram(&l_Diagram);
-    l_New.switchToContext(0U, true);
-    l_New.show();
-    QCoreApplication::processEvents();
-    for( const QGraphicsView* i_view: l_New.findChildren<QGraphicsView*>() )
+void TestMainWindow::selectedToolIsVisible()
+{
+    // Its frame is not cut, even around the first and the last ones
+    QGraphicsView* l_ToolBoxView = findToolBoxView();
+    QScrollBar* l_Bar = l_ToolBoxView->verticalScrollBar();
+    I_DiagramContainer* l_Diagrams[] = {s_First, s_Second};
+    for( unsigned int i_diagram: {0U, 1U} )
     {
-        if( nullptr == dynamic_cast<const DiagramGraphicsView*>(i_view) )
+        s_Window->switchToContext(i_diagram, true);
+        I_ToolBox* l_ToolBox = l_Diagrams[i_diagram]->getToolBox();
+        for( bool i_isFirst: {true, false} )
         {
-            QVERIFY(i_view->verticalScrollBar()->maximum() > i_view->verticalScrollBar()->minimum());
-            QCOMPARE(i_view->verticalScrollBar()->value(), i_view->verticalScrollBar()->minimum());
+            const int l_tool = i_isFirst ? 0 : (l_ToolBox->getToolsQuantity() - 1);
+            l_ToolBox->selectByID(l_tool);
+            l_Bar->setValue(i_isFirst ? l_Bar->minimum() : l_Bar->maximum());
+            const QRect l_Frame = l_ToolBoxView->mapFromScene(QRectF(10, l_tool*80, 80, 80)).boundingRect();
+            QVERIFY(l_ToolBoxView->viewport()->rect().contains(l_Frame.adjusted(-5, -5, 5, 5)));
         }
+        l_ToolBox->selectByID(0U);
     }
 }
 
