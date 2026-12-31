@@ -37,7 +37,8 @@ cmake \
   -DCMAKE_BUILD_TYPE=Release \
   -S /var/mmt/MMT/ \
   -B "$buildDir"
-cmake --build "$buildDir" --parallel
+# Without a number, make starts all the compilations at once and the machine runs out of memory
+cmake --build "$buildDir" --parallel "$(nproc)"
 
 # Runs tests (disable Qt display to run the tests)
 QT_QPA_PLATFORM="vnc" make -C "$buildDir" test

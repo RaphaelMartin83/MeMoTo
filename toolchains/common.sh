@@ -1,40 +1,31 @@
 #!/bin/bash
 
-# $1 is the tag
+# The version is read from the environment variable MMT_TAG, for instance v1.2.3 or refs/tags/v1.2.3
+# Other references (branches, pull requests) have no version
 getVersionFromTag()
 {
-    echo $(printenv MMT_TAG) | awk -F v '{print $2}'
+    printenv MMT_TAG | sed -nE 's#^(refs/tags/)?v([0-9].*)$#\2#p'
+}
+
+# $1 is the position of the number in the version, starting from 1
+# Displays 0 when there is no such number
+getVersionNumberFromTag()
+{
+    local version_number=$(getVersionFromTag | awk -F . -v position="$1" '{print $position}' | sed -E 's/[^0-9].*$//')
+    echo "${version_number:-0}"
 }
 
 getVersionMajorFromTag()
 {
-    local version_major=$($(printenv MMT_TAG) | awk -F v '{print $2}' | awk -F . '{print $1}')
-    if [[ "" == ${version_major} ]];
-    then
-        echo "0"
-    else
-        echo ${version_major}
-    fi
+    getVersionNumberFromTag 1
 }
 
 getVersionMinorFromTag()
 {
-    local version_minor=$($(printenv MMT_TAG) | awk -F v '{print $2}' | awk -F . '{print $2}')
-    if [[ "" == ${version_minor} ]];
-    then
-        echo "0"
-    else
-        echo ${version_minor}
-    fi
+    getVersionNumberFromTag 2
 }
 
 getVersionPatchFromTag()
 {
-    local version_patch=$($(printenv MMT_TAG) | awk -F v '{print $2}' | awk -F . '{print $3}')
-    if [[ "" == ${version_patch} ]];
-    then
-        echo "0"
-    else
-        echo ${version_patch}
-    fi
+    getVersionNumberFromTag 3
 }
