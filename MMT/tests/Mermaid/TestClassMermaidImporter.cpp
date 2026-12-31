@@ -4,6 +4,7 @@
 #include <Mermaid/ClassMermaidImporter.h>
 #include <Model/ClassModel.h>
 #include <Model/ItemTypes.h>
+#include <Model/NoteModel.h>
 #include <Model/OwnershipModel.h>
 
 QTEST_APPLESS_MAIN(TestClassMermaidImporter)
@@ -22,6 +23,10 @@ struct Imported
             std::shared_ptr<ClassModel> l_Class = std::dynamic_pointer_cast<ClassModel>(i_item);
             m_Classes.append(l_Class);
             this->readClasses(l_Class->m_Contained);
+        }
+        for( const DiagramModel::Item& i_item: p_Model.getItems(ItemTypes::NAMESPACE) )
+        {
+            this->readClasses(dynamic_cast<const ContainerModel&>(*i_item).m_Contained);
         }
     }
     QStringList names() const
@@ -58,11 +63,21 @@ struct Imported
                     continue;
                 }
                 QString l_Text = i_type + " " + this->getName(l_Connector->m_From.m_ItemID) + "->" + this->getName(l_Connector->m_To.m_ItemID);
+                const RelationModel* l_Relation = dynamic_cast<const RelationModel*>(l_Connector);
                 const OwnershipModel* l_Ownership = dynamic_cast<const OwnershipModel*>(l_Connector);
-                if( (nullptr != l_Ownership) && !l_Ownership->m_AttributeNames.join("").isEmpty() )
+                if( nullptr != l_Ownership )
                 {
                     l_Text += " " + l_Ownership->m_AttributeNames.join("|");
                 }
+                else if( nullptr != l_Relation )
+                {
+                    l_Text += " " + l_Relation->getText();
+                }
+                if( (nullptr != l_Relation) && !(l_Relation->m_FromCardinality + l_Relation->m_ToCardinality).isEmpty() )
+                {
+                    l_Text += " " + l_Relation->m_FromCardinality + "/" + l_Relation->m_ToCardinality;
+                }
+                l_Text = l_Text.simplified();
                 l_Ret.append(l_Text);
             }
         }
@@ -156,7 +171,16 @@ void TestClassMermaidImporter::relations_data()
     QTest::newRow("aggregation") << "A o-- B : m_x" << "Aggregations A->B m_x";
     QTest::newRow("aggregation, right") << "A --o B" << "Aggregations B->A";
     QTest::newRow("without spaces") << "A<|--B" << "Generalizations B->A";
-    QTest::newRow("name beginning with o") << "A --other" << "Aggregations A->other";
+    QTest::newRow("name beginning with o") << "A --other" << "Associations A->other";
+    QTest::newRow("association") << "A --> B : uses" << "Associations A->B uses";
+    QTest::newRow("association, left") << "A <-- B" << "Associations A->B";
+    QTest::newRow("dependency") << "A ..> B" << "Associations A->B";
+    QTest::newRow("link") << "A -- B" << "Associations A->B";
+    QTest::newRow("two tips") << "A <|--|> B" << "Associations A->B";
+    QTest::newRow("dashed aggregation") << "A o.. B" << "Associations A->B";
+    QTest::newRow("text") << "A <|-- B : is a" << "Generalizations B->A is a";
+    QTest::newRow("cardinalities") << "A \"1\" *-- \"0..*\" B" << "Compositions A->B 1/0..*";
+    QTest::newRow("cardinalities, right") << "A \"1\" --* \"0..*\" B" << "Compositions B->A 0..*/1";
     QTest::newRow("to itself") << "A *-- A" << "Compositions A->A";
 }
 void TestClassMermaidImporter::relations()
@@ -165,43 +189,92 @@ void TestClassMermaidImporter::relations()
     QFETCH(QString, relation);
     const Imported l_Imported(line);
     QCOMPARE(l_Imported.relations(), QStringList(relation));
-    // Relations without tip are not exactly aggregations
-    QCOMPARE(int(l_Imported.m_Remarks.count()), line.contains("other") ? 1 : 0);
+    QCOMPARE(l_Imported.m_Remarks, QStringList());
 }
 
 void TestClassMermaidImporter::remarks_data()
 {
     QTest::addColumn<QString>("line");
     QTest::addColumn<QString>("remark");
-    QTest::addColumn<QString>("relation");
-    QTest::newRow("association") << "A --> B : uses" << "imported as an aggregation" << "Aggregations A->B uses";
-    QTest::newRow("association, left") << "A <-- B" << "imported as an aggregation" << "Aggregations B->A";
-    QTest::newRow("dependency") << "A ..> B" << "imported as an aggregation" << "Aggregations A->B";
-    QTest::newRow("link") << "A -- B" << "imported as an aggregation" << "Aggregations A->B";
-    QTest::newRow("cardinalities") << "A \"1\" *-- \"0..*\" B" << "has cardinalities, which are ignored" << "Compositions A->B";
-    QTest::newRow("text") << "A <|-- B : is a" << "has a text, which is ignored" << "Generalizations B->A";
-    QTest::newRow("stereotype") << "class A <<interface>>" << "has a stereotype, which is ignored" << "";
-    QTest::newRow("note") << "note for A \"text\"" << "ignored" << "";
-    QTest::newRow("direction") << "direction LR" << "ignored" << "";
-    QTest::newRow("not mermaid") << "A == B" << "ignored" << "";
+    QTest::newRow("not mermaid") << "A == B" << "ignored";
+    QTest::newRow("action without class") << "}" << "ignored";
 }
 void TestClassMermaidImporter::remarks()
 {
     QFETCH(QString, line);
     QFETCH(QString, remark);
-    QFETCH(QString, relation);
     const Imported l_Imported(line);
     QCOMPARE(l_Imported.m_Remarks, QStringList("Line 2 " + remark + ": " + line));
-    QCOMPARE(l_Imported.relations().join("|"), relation);
 }
 
+void TestClassMermaidImporter::stereotypes_data()
+{
+    QTest::addColumn<QString>("lines");
+    QTest::addColumn<QString>("stereotype");
+    QTest::newRow("none") << "class A" << "";
+    QTest::newRow("line") << "<<interface>> A" << "<<interface>>";
+    QTest::newRow("inline") << "class A <<interface>>" << "<<interface>>";
+    QTest::newRow("body") << "class A {\n<<interface>>\n}" << "<<interface>>";
+    QTest::newRow("several") << "class A {\n<<a>>\n<<b>>\n}\n<<a>> A" << "<<a>> <<b>>";
+}
+void TestClassMermaidImporter::stereotypes()
+{
+    QFETCH(QString, lines);
+    const Imported l_Imported(lines);
+    QCOMPARE(l_Imported.names(), QStringList("A"));
+    QTEST(l_Imported.m_Classes[0]->m_Stereotype, "stereotype");
+    QCOMPARE(l_Imported.m_Classes[0]->m_Attributes, QStringList());
+    QCOMPARE(l_Imported.m_Remarks, QStringList());
+}
+
+// Name(classes, other namespaces)
+static QString toString(const DiagramModel& p_Model)
+{
+    QStringList l_Ret;
+    for( const DiagramModel::Item& i_item: p_Model.getItems(ItemTypes::CLASS) )
+    {
+        l_Ret.append(dynamic_cast<const ClassModel&>(*i_item).m_Name);
+    }
+    for( const DiagramModel::Item& i_item: p_Model.getItems(ItemTypes::NAMESPACE) )
+    {
+        const BoxModel& l_Box = dynamic_cast<const BoxModel&>(*i_item);
+        l_Ret.append(l_Box.m_Name + "(" + toString(l_Box.m_Contained) + ")");
+    }
+    return l_Ret.join(",");
+}
+void TestClassMermaidImporter::namespaces_data()
+{
+    QTest::addColumn<QString>("lines");
+    QTest::addColumn<QString>("content");
+    QTest::newRow("simple") << "namespace N {\nclass A {\nint x\n}\nclass B\n}\nclass C" << "C,N(A,B)";
+    QTest::newRow("path") << "namespace N.M {\nclass A\n}\nnamespace N {\nclass B\n}" << "N(B,M(A))";
+    QTest::newRow("into another one") << "namespace N {\nnamespace M {\nclass A\n}\nclass B\n}" << "N(B,M(A))";
+    QTest::newRow("label") << "namespace N[\"My #lt;own#gt;\"] {\nclass A\n}" << "My <own>(A)";
+    QTest::newRow("same name twice") << "namespace N.X {\nclass A\n}\nnamespace M.X {\nclass B\n}" << "N(X(A)),M(X(B))";
+    QTest::newRow("known before") << "A --> B\nnamespace N {\nclass A\n}" << "B,N(A)";
+    QTest::newRow("contained has priority") << "namespace N {\nclass A\nclass B\n}\nA -- B : contains" << "N(A)";
+}
 void TestClassMermaidImporter::namespaces()
 {
-    const Imported l_Imported("namespace Shapes {\nclass A {\n<<abstract>>\nint x\n}\nclass B\n}\nclass C");
-    QCOMPARE(l_Imported.names(), QStringList() << "A" << "B" << "C");
-    QCOMPARE(l_Imported.m_Classes[0]->m_Attributes, QStringList("int x"));
-    QCOMPARE(l_Imported.m_Remarks, QStringList() << "Line 2 ignored: namespace Shapes {"
-                                                 << "Line 4 is a stereotype, which is ignored: <<abstract>>");
+    QFETCH(QString, lines);
+    const Imported l_Imported(lines);
+    QTEST(toString(l_Imported.m_Model), "content");
+    QCOMPARE(l_Imported.m_Remarks, QStringList());
+}
+
+void TestClassMermaidImporter::notes()
+{
+    const Imported l_Imported("note \"General\"\nnamespace N {\nclass A\n}\nnote for A \"one<br/>two\"");
+    QCOMPARE(l_Imported.m_Remarks, QStringList());
+    QCOMPARE(int(l_Imported.m_Model.getItems(ItemTypes::NOTE).count()), 1);
+    QCOMPARE(dynamic_cast<const NoteModel&>(*l_Imported.m_Model.getItems(ItemTypes::NOTE)[0]).m_Text, QString("General"));
+    // Next to its class
+    const BoxModel& l_Namespace = dynamic_cast<const BoxModel&>(*l_Imported.m_Model.getItems(ItemTypes::NAMESPACE)[0]);
+    QCOMPARE(int(l_Namespace.m_Contained.getItems(ItemTypes::NOTE).count()), 1);
+    QCOMPARE(dynamic_cast<const NoteModel&>(*l_Namespace.m_Contained.getItems(ItemTypes::NOTE)[0]).m_Text, QString("one\ntwo"));
+    QCOMPARE(int(l_Imported.m_Model.getItems(ItemTypes::NOTE_LINK).count()), 1);
+    QCOMPARE(dynamic_cast<const ConnectorModel&>(*l_Imported.m_Model.getItems(ItemTypes::NOTE_LINK)[0]).m_To.m_ItemID,
+             l_Imported.m_Classes[0]->m_ID);
 }
 
 void TestClassMermaidImporter::contained()
@@ -228,7 +301,9 @@ void TestClassMermaidImporter::impossibleContained()
     // No class is lost
     QCOMPARE(int(l_Imported.names().count()), 3);
     QCOMPARE(int(l_Imported.relations().count()), 1);
-    QCOMPARE(int(l_Imported.m_Remarks.count()), 1);
+    // It remains a relation, with its text
+    QCOMPARE(l_Imported.m_Remarks, QStringList());
+    QVERIFY(l_Imported.relations()[0].endsWith(" contains"));
 }
 
 void TestClassMermaidImporter::colors()
@@ -258,4 +333,66 @@ void TestClassMermaidImporter::roundTrip()
     QVERIFY(ClassMermaidImporter().fromMermaid(l_Exported, l_Model, l_Remarks));
     QCOMPARE(l_Remarks, QStringList());
     QCOMPARE(ClassMermaidExporter().toMermaid(l_Model), l_Exported);
+}
+
+void TestClassMermaidImporter::dashes()
+{
+    // Mermaid does not take the identifiers with a dash or a dot everywhere, for instance to give a style
+    const Imported l_Imported("class my-class\nmy-class --> `an.other`\ncssClass \"my-class\" red\nclassDef red fill:#ff0000\n"
+                              "class my_class\nmy_class --> my-class");
+    QCOMPARE(l_Imported.m_Remarks, QStringList());
+    const QString l_Exported = ClassMermaidExporter().toMermaid(l_Imported.m_Model);
+    for( const char* i_line: {"class my_class[\"my-class\"]", "class an_other[\"an.other\"]", "class my_class_2[\"my_class\"]",
+                              "my_class --> an_other", "my_class_2 --> my_class", "cssClass \"my_class\" red"} )
+    {
+        QVERIFY2(l_Exported.contains(QString("    ") + i_line + '\n'), qPrintable(l_Exported));
+    }
+}
+
+void TestClassMermaidImporter::nothingIsLost()
+{
+    // Exported exactly as it was written
+    const QString l_Mermaid("---\ntitle: My title\n---\n"
+                            "%%{init: {'theme':'forest'}}%%\n"
+                            "classDiagram\n"
+                            "    accTitle: Accessible\n"
+                            "    direction LR\n"
+                            "    %% about the farm\n"
+                            "    namespace Farm[\"The farm\"] {\n"
+                            "        namespace Birds.Water[\"Water birds\"] {\n"
+                            "            class D[\"Wild duck\"] {\n"
+                            "                <<abstract>>\n"
+                            "                +List~int~ eggs\n"
+                            "                +swim()*\n"
+                            "                +count() int$\n"
+                            "            }\n"
+                            "        }\n"
+                            "        class Barn~T~\n"
+                            "    }\n"
+                            "    %% about the goose\n"
+                            "    class Goose {\n"
+                            "        <<service>>\n"
+                            "        <<singleton>>\n"
+                            "        +fly(int height, List~string~ where) bool\n"
+                            "    }\n"
+                            "    Goose --|> Barn : lives in\n"
+                            "    Barn \"1\" o-- \"many\" D : ducks\n"
+                            "    %% about the relation\n"
+                            "    D <..> Goose : follows#58; closely\n"
+                            "    note for Goose \"a<br/>b #34;c#34;\"\n"
+                            "    note \"General\"\n"
+                            "    classDef big fill:#ffcc00,stroke:#333\n"
+                            "    classDef default fill:#eeeeee\n"
+                            "    cssClass \"D,Barn\" big\n"
+                            "    style Goose fill:rgb(1,2,3),stroke-width:4px\n"
+                            "    link D \"https://example.com/duck\"\n"
+                            "    click Goose href \"https://example.com\" \"tip\" _blank\n");
+    DiagramModel l_Model;
+    QStringList l_Remarks;
+    QVERIFY(ClassMermaidImporter().fromMermaid(l_Mermaid, l_Model, l_Remarks));
+    QCOMPARE(l_Remarks, QStringList());
+    // Also once it has been saved
+    DiagramModel l_Saved;
+    l_Saved.fromJson(l_Model.toJson());
+    QCOMPARE(ClassMermaidExporter().toMermaid(l_Saved).split('\n'), l_Mermaid.split('\n'));
 }

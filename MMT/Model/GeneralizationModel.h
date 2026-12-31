@@ -1,10 +1,10 @@
 #ifndef GENERALIZATIONMODEL_H
 #define GENERALIZATIONMODEL_H
 
-#include <Model/ConnectorModel.h>
+#include <Model/RelationModel.h>
 
 class GeneralizationModel:
-        public ConnectorModel
+        public RelationModel
 {
 public:
     QJsonObject toJson() const;

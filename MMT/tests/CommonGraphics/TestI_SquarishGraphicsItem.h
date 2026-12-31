@@ -22,4 +22,5 @@ private slots:
     void json();
     void savedColor_data();
     void savedColor();
+    void defaultColor();
 };

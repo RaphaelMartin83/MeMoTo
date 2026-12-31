@@ -30,8 +30,8 @@ static inline QWidget* nextWithTab(const QWidget* p_Widget)
     return l_Next;
 }
 
-// Returns the editor placed right under the given label
-template <typename WIDGET> WIDGET* findUnderLabel(const QWidget& p_Parent, const QString& p_Label)
+// Returns the editor placed at the given distance of a label
+template <typename WIDGET> WIDGET* findFromLabel(const QWidget& p_Parent, const QString& p_Label, int p_rows, int p_columns)
 {
     QGridLayout* l_Layout = static_cast<QGridLayout*>(p_Parent.layout());
     for( QLabel* i_label: p_Parent.findChildren<QLabel*>() )
@@ -40,10 +40,19 @@ template <typename WIDGET> WIDGET* findUnderLabel(const QWidget& p_Parent, const
         {
             int l_row, l_column, l_rowSpan, l_columnSpan;
             l_Layout->getItemPosition(l_Layout->indexOf(i_label), &l_row, &l_column, &l_rowSpan, &l_columnSpan);
-            return dynamic_cast<WIDGET*>(l_Layout->itemAtPosition(l_row + 1, l_column)->widget());
+            return dynamic_cast<WIDGET*>(l_Layout->itemAtPosition(l_row + p_rows, l_column + p_columns)->widget());
         }
     }
     return nullptr;
+}
+
+template <typename WIDGET> WIDGET* findUnderLabel(const QWidget& p_Parent, const QString& p_Label)
+{
+    return findFromLabel<WIDGET>(p_Parent, p_Label, 1, 0);
+}
+template <typename WIDGET> WIDGET* findNextToLabel(const QWidget& p_Parent, const QString& p_Label)
+{
+    return findFromLabel<WIDGET>(p_Parent, p_Label, 0, 1);
 }
 
 #endif // WIDGETFINDER_H

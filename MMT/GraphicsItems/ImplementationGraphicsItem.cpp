@@ -1,5 +1,5 @@
 #include <CommonGraphics/ConfigWidget.h>
-#include <ConfigurationContexts/RouteConfiguration.h>
+#include <ConfigurationContexts/RelationConfiguration.h>
 #include <GraphicsItems/ImplementationGraphicsItem.h>
 
 #include <Model/ItemTypes.h>
@@ -12,7 +12,7 @@ ImplementationGraphicsItem::ImplementationGraphicsItem(
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container):
-    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, new ConnectorModel(), Qt::DashLine)
+    I_RelationGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, new RelationModel(), RelationStyle::ofType(ItemTypes::IMPLEMENTATION))
 {
 }
 
@@ -23,14 +23,14 @@ ImplementationGraphicsItem::ImplementationGraphicsItem(
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath):
-    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, new ConnectorModel(), Qt::DashLine)
+    I_RelationGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, new RelationModel(), RelationStyle::ofType(ItemTypes::IMPLEMENTATION))
 {
 }
 
 ImplementationGraphicsItem::ImplementationGraphicsItem(
             const QJsonObject& p_JsonObject,
             I_ConnectableContainer* p_Container):
-    I_ArrowGraphicsItem(p_JsonObject, p_Container, new ConnectorModel(), Qt::DashLine)
+    I_RelationGraphicsItem(p_JsonObject, p_Container, new RelationModel(), RelationStyle::ofType(ItemTypes::IMPLEMENTATION))
 {
 }
 
@@ -42,17 +42,14 @@ QString ImplementationGraphicsItem::getSerializableName() const
 // I_Configurable
 void ImplementationGraphicsItem::openConfiguration()
 {
-    RouteConfiguration& l_Config = this->getConfig<RouteConfiguration>();
-    l_Config.registerDiagram(this->getDiagramContainer());
-    l_Config.setListener(this->getSelectableType(), this->getID());
-
-    l_Config.setAutoRoute(!this->getPathIsForced());
+    RelationConfiguration& l_Config = this->getConfig<RelationConfiguration>();
+    this->fillConfiguration(l_Config);
 
     ConfigWidget::open(&l_Config);
 }
 void ImplementationGraphicsItem::applyConfiguration()
 {
-    this->setPathIsForced(!this->getConfig<RouteConfiguration>().getAutoRoute());
+    this->readConfiguration(this->getConfig<RelationConfiguration>());
 
     this->configurationApplied();
 }

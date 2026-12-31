@@ -15,4 +15,5 @@ private slots:
     void reroute();
     void search();
     void json();
+    void cardinalities();
 };

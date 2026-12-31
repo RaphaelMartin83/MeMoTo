@@ -11,10 +11,8 @@ I_ArrowGraphicsItem::I_ArrowGraphicsItem(
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
-            ConnectorModel* p_Model,
-            Qt::PenStyle p_LineStyle):
+            ConnectorModel* p_Model):
     I_ConfigurableConnectorGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_Model)
-  , m_LineStyle(p_LineStyle)
   , m_Arrow()
 {
     this->setStartReduction(ARROW_START_REDUCTION);
@@ -28,10 +26,8 @@ I_ArrowGraphicsItem::I_ArrowGraphicsItem(
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath,
-            ConnectorModel* p_Model,
-            Qt::PenStyle p_LineStyle):
+            ConnectorModel* p_Model):
     I_ConfigurableConnectorGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, p_Model)
-  , m_LineStyle(p_LineStyle)
   , m_Arrow()
 {
     this->setStartReduction(ARROW_START_REDUCTION);
@@ -41,10 +37,8 @@ I_ArrowGraphicsItem::I_ArrowGraphicsItem(
 I_ArrowGraphicsItem::I_ArrowGraphicsItem(
             const QJsonObject& p_JsonObject,
             I_ConnectableContainer* p_Container,
-            ConnectorModel* p_Model,
-            Qt::PenStyle p_LineStyle):
+            ConnectorModel* p_Model):
     I_ConfigurableConnectorGraphicsItem(p_JsonObject, p_Container, p_Model)
-  , m_LineStyle(p_LineStyle)
   , m_Arrow()
 {
     this->setStartReduction(ARROW_START_REDUCTION);
@@ -73,13 +67,6 @@ void I_ArrowGraphicsItem::refreshDisplay()
     this->clear();
 
     GraphicConnector::refreshDisplay();
-
-    if( Qt::SolidLine != m_LineStyle )
-    {
-        QPen l_LinesPen(m_LineStyle);
-        l_LinesPen.setWidth(this->getThickness());
-        this->setLinesPen(l_LinesPen);
-    }
 
     this->setupArrow();
 }

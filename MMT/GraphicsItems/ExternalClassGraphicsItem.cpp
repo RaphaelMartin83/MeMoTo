@@ -182,6 +182,7 @@ void ExternalClassGraphicsItem::fromExternalJson(QJsonObject p_Json)
         l_NewAttributes.append(l_AttributesIterator->toString());
     }
 
+    this->setStereotype(p_Json["Stereotype"].toString());
     this->setMethodsList(l_NewMethods);
     this->setAttributesList(l_NewAttributes);
 }

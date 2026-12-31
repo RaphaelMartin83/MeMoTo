@@ -89,7 +89,8 @@ public:
 
     // Creates the items of a model, in addition to the current ones.
     // They get their own data: the ones of p_Model are not shared with the diagram.
-    void addContent(const DiagramModel& p_Model);
+    // Returns the names of what this diagram already has for mermaid, for which the one of p_Model is ignored.
+    QStringList addContent(const DiagramModel& p_Model);
 
     /**
      * Find into diagram feature
@@ -131,6 +132,8 @@ private:
 
     // Data
     QList<I_Connector*> m_Connectors;
+    // What the diagram has in mermaid and is not displayed
+    QJsonObject m_Mermaid;
 
     // View control
     DiagramGraphicsView* m_View;

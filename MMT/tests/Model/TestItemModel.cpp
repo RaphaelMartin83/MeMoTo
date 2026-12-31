@@ -33,3 +33,17 @@ void TestItemModel::missingValues()
     QVERIFY(l_Model.m_ID.isNull());
     QCOMPARE(l_Model.m_Position, QPoint(0, 0));
 }
+
+void TestItemModel::mermaid()
+{
+    // Only written if there is something
+    ItemModel l_Item;
+    QVERIFY(!l_Item.toJson().contains("Mermaid"));
+
+    l_Item.m_Mermaid.insert("Identifier", "A");
+    ItemModel l_Read;
+    l_Read.fromJson(l_Item.toJson());
+    QCOMPARE(l_Read.m_Mermaid, l_Item.m_Mermaid);
+    l_Read.fromJson(ItemModel().toJson());
+    QVERIFY(l_Read.m_Mermaid.isEmpty());
+}

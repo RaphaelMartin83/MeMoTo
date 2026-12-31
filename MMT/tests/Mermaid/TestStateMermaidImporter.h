@@ -15,8 +15,10 @@ private slots:
     void transitions();
     void remarks_data();
     void remarks();
-    void fork();
-    void noteOnSeveralLines();
     void colors();
     void roundTrip();
+    void severalLines();
+    void notes_data();
+    void notes();
+    void nothingIsLost();
 };

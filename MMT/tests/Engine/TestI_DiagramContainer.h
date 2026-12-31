@@ -42,4 +42,5 @@ private slots:
     void importMermaidWithoutEffect_data();
     void importMermaidWithoutEffect();
     void importMermaidBelow();
+    void importedMermaidIsKept();
 };

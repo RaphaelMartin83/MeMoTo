@@ -2,7 +2,7 @@
 
 QJsonObject GeneralizationModel::toJson() const
 {
-    QJsonObject l_Ret = ConnectorModel::toJson();
+    QJsonObject l_Ret = RelationModel::toJson();
 
     this->routeTypeToJson(l_Ret);
 
@@ -10,7 +10,7 @@ QJsonObject GeneralizationModel::toJson() const
 }
 void GeneralizationModel::fromJson(const QJsonObject& p_Json)
 {
-    ConnectorModel::fromJson(p_Json);
+    RelationModel::fromJson(p_Json);
 
     m_isCurved = ("Curved" == p_Json["RouteType"].toString());
 }

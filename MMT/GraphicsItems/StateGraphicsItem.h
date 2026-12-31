@@ -42,6 +42,10 @@ public:
     void setStereotype(const QString& p_Stereotype);
     const QString& getStereotype() const;
 
+    // Line by line
+    void setDescription(const QStringList& p_Description);
+    const QStringList& getDescription() const;
+
     // I_Connectable
     QString getConnectableType() const;
 
@@ -70,6 +74,7 @@ private:
     QGraphicsTextItem* m_EntryActionGraphicsItem;
     QGraphicsTextItem* m_ExitActionGraphicsItem;
     QGraphicsTextItem* m_StereotypeGraphicsItem;
+    QGraphicsTextItem* m_DescriptionGraphicsItem;
 
     // Belongs to I_GraphicsItem
     StateModel* m_Model;

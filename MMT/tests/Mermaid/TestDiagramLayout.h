@@ -14,7 +14,9 @@ private slots:
     void severalBetweenTheSameItems();
     void toItself();
     void contained();
+    void outOfContainers();
     void unknownEnds();
+    void otherItems();
     void anyDiagram_data();
     void anyDiagram();
 };

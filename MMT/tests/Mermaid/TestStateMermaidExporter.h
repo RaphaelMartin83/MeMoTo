@@ -16,4 +16,10 @@ private slots:
     void transitionLabel();
     void transitionsBetweenContainers();
     void unknownEnds();
+    void texts();
+    void finalState_data();
+    void finalState();
+    void forksAndJoins();
+    void regions();
+    void notes();
 };

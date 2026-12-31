@@ -1,15 +1,17 @@
-#include <QPair>
 #include <QSet>
 
 #include <algorithm>
 #include <cmath>
 #include <functional>
 
+#include <Model/AssociationModel.h>
 #include <Model/ChoiceModel.h>
 #include <Model/CircleStateModel.h>
 #include <Model/ClassModel.h>
 #include <Model/ItemTypes.h>
+#include <Model/NoteModel.h>
 #include <Model/OwnershipModel.h>
+#include <Model/RelationStyle.h>
 #include <Model/StateModel.h>
 #include <Model/TransitionModel.h>
 
@@ -20,8 +22,15 @@ static const int GRID = 20;
 // Distance between two handles of a box
 static const int HANDLES_DISTANCE = 5;
 
+// Room for the paths which go round the whole diagram
+static const int AROUND_DISTANCE = 100;
+
 static const int SMALL_ITEM_SIZE = 80; // Choices and circles
 static const QSize MIN_BOX_SIZE(200, 120);
+static const QSize BAR_SIZE(160, 40);
+static const QSize MIN_NOTE_SIZE(160, 80);
+// Longer lines are cut
+static const int MAX_NOTE_LINE = 40;
 // Boxes grow to keep this distance around their content
 static const int CONTAINER_MARGIN = 100;
 
@@ -55,6 +64,24 @@ static int getWidth(const QString& p_Text)
     return p_Text.size() * CHARACTER_WIDTH;
 }
 
+// Room to add between two connectors for the cardinality of the second one. Nothing for the usual ones: 1, 0..*
+static int getRoomBefore(int p_cardinality)
+{
+    return roundUp(qMax(0, p_cardinality + GRID - LANES_DISTANCE), GRID);
+}
+
+static QSize getNoteSize(const NoteModel& p_Note)
+{
+    int l_length = 0;
+    int l_lines = 0;
+    for( const QString& i_line: p_Note.m_Text.split('\n') )
+    {
+        l_length = qMax<int>(l_length, qMin<int>(i_line.size(), MAX_NOTE_LINE));
+        l_lines += 1 + i_line.size() / MAX_NOTE_LINE;
+    }
+    return QSize(l_length * CHARACTER_WIDTH + 2 * GRID, l_lines * LINE_HEIGHT + GRID).expandedTo(MIN_NOTE_SIZE);
+}
+
 // Room taken by the texts of a box
 static QSize getTextSize(const BoxModel& p_Box)
 {
@@ -71,9 +98,23 @@ static QSize getTextSize(const BoxModel& p_Box)
         {
             l_height += 3 * LINE_HEIGHT;
         }
+        if( !l_State->m_Description.isEmpty() )
+        {
+            // It is always at the same place, under the other ones
+            l_height = BOX_TITLE_HEIGHT + (3 + l_State->m_Description.count()) * LINE_HEIGHT;
+        }
+        for( const QString& i_line: l_State->m_Description )
+        {
+            l_width = qMax(l_width, getWidth(i_line));
+        }
     }
 
     const ClassModel* l_Class = dynamic_cast<const ClassModel*>(&p_Box);
+    if( (nullptr != l_Class) && !l_Class->m_Stereotype.isEmpty() )
+    {
+        l_width = qMax(l_width, getWidth(l_Class->m_Stereotype));
+        l_height += LINE_HEIGHT;
+    }
     if( (nullptr != l_Class) && !l_Class->m_isContentToHide )
     {
         for( const QString& i_member: l_Class->m_Methods + l_Class->m_Attributes )
@@ -95,7 +136,6 @@ void DiagramLayout::arrange(DiagramModel& p_rModel)
     m_Items.clear();
     m_Sizes.clear();
     m_Written.clear();
-    m_PlacedEnds.clear();
 
     this->readContainers(p_rModel, QUuid());
     for( const QString& i_type: p_rModel.getTypes() )
@@ -168,6 +208,13 @@ DiagramLayout::Node DiagramLayout::createNode(DiagramModel::Item p_Item)
                                                              roundUp(l_Text.height() + CONTAINER_MARGIN, GRID)));
         }
     }
+    if( nullptr != dynamic_cast<RectangleModel*>(p_Item.get()) )
+    {
+        // Can be connected as the boxes are
+        const NoteModel* l_Note = dynamic_cast<const NoteModel*>(p_Item.get());
+        l_Ret.m_isBox = true;
+        l_Ret.m_Size = (nullptr != l_Note) ? getNoteSize(*l_Note) : BAR_SIZE;
+    }
     l_Ret.m_isChoice = (nullptr != dynamic_cast<ChoiceModel*>(p_Item.get()));
 
     return l_Ret;
@@ -179,7 +226,8 @@ QSize DiagramLayout::arrangeContent(DiagramModel& p_rContent, const QUuid& p_Con
     QList<Node> l_Nodes;
     QMap<QUuid, int> l_Numbers;
     for( const char* i_type: {ItemTypes::INITIAL_STATE, ItemTypes::ENTRY_STATE, ItemTypes::STATE, ItemTypes::CHOICE,
-                              ItemTypes::CLASS, ItemTypes::EXTERNAL_CLASS} )
+                              ItemTypes::FORK, ItemTypes::JOIN, ItemTypes::FINAL_STATE, ItemTypes::REGION,
+                              ItemTypes::NAMESPACE, ItemTypes::CLASS, ItemTypes::EXTERNAL_CLASS, ItemTypes::NOTE} )
     {
         for( const DiagramModel::Item& i_item: p_rContent.getItems(i_type) )
         {
@@ -217,10 +265,22 @@ QSize DiagramLayout::arrangeContent(DiagramModel& p_rContent, const QUuid& p_Con
         l_Edge.m_isToHere = (l_To == l_ToHere);
         l_Edge.m_label = l_Edge.m_isFromHere ? DiagramLayout::getLabelWidth(*i_connector) : 0;
         l_Edge.m_Nodes << l_Numbers[l_FromHere] << l_Numbers[l_ToHere];
-        // Base classes are above
-        const bool l_isInheritance = (nullptr == dynamic_cast<OwnershipModel*>(i_connector)) &&
-                                     (nullptr == dynamic_cast<TransitionModel*>(i_connector));
-        if( l_isInheritance )
+        // What the arrow goes to is under, but base classes are above
+        const RelationModel* l_Relation = dynamic_cast<const RelationModel*>(i_connector);
+        const AssociationModel* l_Association = dynamic_cast<const AssociationModel*>(i_connector);
+        bool l_isUpward = (nullptr != l_Relation) && (nullptr == dynamic_cast<const OwnershipModel*>(i_connector));
+        if( nullptr != l_Relation )
+        {
+            l_Edge.m_fromCardinality = l_Edge.m_isFromHere ? getWidth(l_Relation->m_FromCardinality) : 0;
+            l_Edge.m_toCardinality = l_Edge.m_isToHere ? getWidth(l_Relation->m_ToCardinality) : 0;
+        }
+        if( nullptr != l_Association )
+        {
+            const RelationStyle& l_Style = l_Association->m_Style;
+            l_isUpward = (eRelationTip_Triangle == l_Style.m_ToTip) ||
+                         ((eRelationTip_Arrow == l_Style.m_FromTip) && (eRelationTip_None == l_Style.m_ToTip));
+        }
+        if( l_isUpward )
         {
             l_Edge.m_isFromUpper = false;
             std::reverse(l_Edge.m_Nodes.begin(), l_Edge.m_Nodes.end());
@@ -239,6 +299,7 @@ QSize DiagramLayout::arrangeContent(DiagramModel& p_rContent, const QUuid& p_Con
             const bool l_isFrom = (i_node == (i_edge.m_isFromUpper ? i_edge.m_Nodes.first() : i_edge.m_Nodes.last()));
             l_edges += i_edge.m_Nodes.contains(i_node) ? 1 : 0;
             l_labels += l_isFrom ? i_edge.m_label : 0;
+            l_labels += i_edge.m_Nodes.contains(i_node) ? getRoomBefore(l_isFrom ? i_edge.m_fromCardinality : i_edge.m_toCardinality) : 0;
         }
         for( const ConnectorModel* i_connector: m_ToItself[i_node] )
         {
@@ -247,8 +308,9 @@ QSize DiagramLayout::arrangeContent(DiagramModel& p_rContent, const QUuid& p_Con
         }
         if( l_rNode.m_isBox )
         {
+            const int l_toItself = m_ToItself[i_node].count();
             l_rNode.m_Size = l_rNode.m_Size.expandedTo(QSize((l_edges + 1) * LANES_DISTANCE + l_labels,
-                                                             (m_ToItself[i_node].count() + 1) * SELF_CONNECTOR_HEIGHT));
+                                                             (0 == l_toItself) ? 0 : ((l_toItself + 1) * SELF_CONNECTOR_HEIGHT)));
         }
         l_rNode.m_Size = QSize(roundUp(l_rNode.m_Size.width(), 2 * GRID), roundUp(l_rNode.m_Size.height(), 2 * GRID));
     }
@@ -348,6 +410,7 @@ QSize DiagramLayout::arrangeContent(DiagramModel& p_rContent, const QUuid& p_Con
         BoxModel* l_Box = dynamic_cast<BoxModel*>(l_Node.m_Item);
         ChoiceModel* l_Choice = dynamic_cast<ChoiceModel*>(l_Node.m_Item);
         CircleStateModel* l_Circle = dynamic_cast<CircleStateModel*>(l_Node.m_Item);
+        RectangleModel* l_Rectangle = dynamic_cast<RectangleModel*>(l_Node.m_Item);
         if( nullptr != l_Box )
         {
             const int l_margin = (l_Node.m_Size.width() - l_Node.m_Content.width()) / 2;
@@ -365,6 +428,11 @@ QSize DiagramLayout::arrangeContent(DiagramModel& p_rContent, const QUuid& p_Con
         else if( nullptr != l_Circle )
         {
             l_Circle->m_Diameter = l_Node.m_Size.width();
+        }
+        else if( nullptr != l_Rectangle )
+        {
+            l_Rectangle->m_Width = l_Node.m_Size.width();
+            l_Rectangle->m_Height = l_Node.m_Size.height();
         }
     }
 
@@ -793,14 +861,16 @@ void DiagramLayout::spreadOnSide(int p_node, const QList<int>& p_Edges, bool p_i
 {
     const Node& l_Node = m_Nodes[p_node];
 
-    // Labels are written on the right of the beginning of their connector
+    // Labels are written on the right of the beginning of their connector, and cardinalities on the left of both ends
     QList<int> l_Widths;
+    QList<int> l_Before;
     int l_total = 0;
     for( int i_edge: p_Edges )
     {
         const bool l_isLabelHere = (p_isTop != m_Edges[i_edge].m_isFromUpper);
         l_Widths.append(LANES_DISTANCE + (l_isLabelHere ? roundUp(m_Edges[i_edge].m_label, GRID) : 0));
-        l_total += l_Widths.last();
+        l_Before.append(getRoomBefore(l_isLabelHere ? m_Edges[i_edge].m_fromCardinality : m_Edges[i_edge].m_toCardinality));
+        l_total += l_Before.last() + l_Widths.last();
     }
 
     int l_x = roundToGrid(l_Node.m_x - l_total / 2.0) + LANES_DISTANCE / 2;
@@ -808,6 +878,7 @@ void DiagramLayout::spreadOnSide(int p_node, const QList<int>& p_Edges, bool p_i
     {
         const bool l_isSpread = l_Node.m_isBox && (p_Edges.count() > 1);
         int& l_rX = p_isTop ? m_Edges[p_Edges[i_edge]].m_lowerX : m_Edges[p_Edges[i_edge]].m_upperX;
+        l_x += l_Before[i_edge];
         l_rX = l_isSpread ? l_x : l_Node.m_x;
         l_x += l_Widths[i_edge];
     }
@@ -916,25 +987,18 @@ void DiagramLayout::writePaths(const QList<int>& p_Edges)
         const Node& l_Upper = m_Nodes[l_Edge.m_Nodes.first()];
         const Node& l_Lower = m_Nodes[l_Edge.m_Nodes.last()];
 
-        ConnectorModel::End& l_rUpper = l_Edge.m_isFromUpper ? l_Edge.m_Connector->m_From : l_Edge.m_Connector->m_To;
-        ConnectorModel::End& l_rLower = l_Edge.m_isFromUpper ? l_Edge.m_Connector->m_To : l_Edge.m_Connector->m_From;
-        if( l_Edge.m_isFromUpper ? l_Edge.m_isFromHere : l_Edge.m_isToHere )
-        {
-            l_rUpper.m_Direction = l_Edge.m_upperSide;
-            l_rUpper.m_HandleNumber = l_Upper.m_isBox ? DiagramLayout::getHandle(l_Edge.m_upperX - l_Upper.left()) : 0U;
-            m_PlacedEnds.insert(&l_rUpper);
-        }
-        if( l_Edge.m_isFromUpper ? l_Edge.m_isToHere : l_Edge.m_isFromHere )
-        {
-            l_rLower.m_Direction = eConnectionDirection_Top;
-            l_rLower.m_HandleNumber = l_Lower.m_isBox ? DiagramLayout::getHandle(l_Edge.m_lowerX - l_Lower.left()) : 0U;
-            m_PlacedEnds.insert(&l_rLower);
-        }
         if( !l_Edge.m_isFromHere || !l_Edge.m_isToHere )
         {
             // The path has to go to another item, which is not here
             continue;
         }
+
+        ConnectorModel::End& l_rUpper = l_Edge.m_isFromUpper ? l_Edge.m_Connector->m_From : l_Edge.m_Connector->m_To;
+        ConnectorModel::End& l_rLower = l_Edge.m_isFromUpper ? l_Edge.m_Connector->m_To : l_Edge.m_Connector->m_From;
+        l_rUpper.m_Direction = l_Edge.m_upperSide;
+        l_rUpper.m_HandleNumber = l_Upper.m_isBox ? DiagramLayout::getHandle(l_Edge.m_upperX - l_Upper.left()) : 0U;
+        l_rLower.m_Direction = eConnectionDirection_Top;
+        l_rLower.m_HandleNumber = l_Lower.m_isBox ? DiagramLayout::getHandle(l_Edge.m_lowerX - l_Lower.left()) : 0U;
 
         QList<QPoint> l_Path;
         if( eConnectionDirection_Bottom != l_Edge.m_upperSide )
@@ -997,71 +1061,157 @@ void DiagramLayout::connectToItself(int p_node)
     }
 }
 
+QRect DiagramLayout::getArea(const QUuid& p_ID) const
+{
+    const QSize l_Size = m_Sizes[p_ID];
+    return QRect(m_Items[p_ID]->m_Position - QPoint(l_Size.width() / 2, l_Size.height() / 2), l_Size);
+}
+bool DiagramLayout::isBox(const QUuid& p_ID) const
+{
+    return (nullptr != dynamic_cast<const BoxModel*>(m_Items[p_ID])) || (nullptr != dynamic_cast<const RectangleModel*>(m_Items[p_ID]));
+}
+QPoint DiagramLayout::getEndPoint(const ConnectorModel::End& p_End) const
+{
+    const QRect l_Area = this->getArea(p_End.m_ItemID);
+    const bool l_isBox = this->isBox(p_End.m_ItemID);
+    const int l_distance = (p_End.m_HandleNumber + 1) * HANDLES_DISTANCE;
+    const int l_x = l_isBox ? l_distance : (l_Area.width() / 2);
+    const int l_y = l_isBox ? l_distance : (l_Area.height() / 2);
+    switch( p_End.m_Direction )
+    {
+    case eConnectionDirection_Bottom:
+        return l_Area.topLeft() + QPoint(l_x, l_Area.height());
+    case eConnectionDirection_Left:
+        return l_Area.topLeft() + QPoint(0, l_y);
+    case eConnectionDirection_Right:
+        return l_Area.topLeft() + QPoint(l_Area.width(), l_y);
+    default:
+        return l_Area.topLeft() + QPoint(l_x, 0);
+    }
+}
+QList<PathFinder::End> DiagramLayout::getPossibleEnds(const QUuid& p_ID) const
+{
+    QList<PathFinder::End> l_Ret;
+    const QSize l_Size = m_Sizes[p_ID];
+    for( eConnectDirection i_side: {eConnectionDirection_Bottom, eConnectionDirection_Top,
+                                    eConnectionDirection_Right, eConnectionDirection_Left} )
+    {
+        const bool l_isVertical = (eConnectionDirection_Top == i_side) || (eConnectionDirection_Bottom == i_side);
+        const int l_middle = (l_isVertical ? l_Size.width() : l_Size.height()) / 2;
+        // The other items can only be connected in the middle
+        const int l_farthest = this->isBox(p_ID) ? (l_middle - 2 * GRID) : 0;
+        for( int i_offset = -l_farthest; i_offset <= l_farthest; i_offset += GRID )
+        {
+            ConnectorModel::End l_End;
+            l_End.m_ItemID = p_ID;
+            l_End.m_Direction = i_side;
+            l_End.m_HandleNumber = DiagramLayout::getHandle(l_middle + i_offset);
+            l_Ret.append({this->getEndPoint(l_End), i_side, qAbs(i_offset) / GRID});
+        }
+    }
+    return l_Ret;
+}
+
 void DiagramLayout::connectOthers()
 {
-    // Only one end at most of the connectors which go out of a container has been placed.
-    // The other one uses the side which is face to face.
-    QMap<QPair<QUuid, int>, int> l_Used;
+    // Between items which are not in the same container: now that everything is placed, finds a way round the others
+    QList<ConnectorModel*> l_Others;
+    QRect l_Area;
+    for( const QUuid& i_item: m_Items.keys() )
+    {
+        l_Area = l_Area.united(this->getArea(i_item));
+    }
+    PathFinder l_Finder(l_Area.adjusted(-AROUND_DISTANCE, -AROUND_DISTANCE, AROUND_DISTANCE, AROUND_DISTANCE), GRID);
+
     for( ConnectorModel* i_connector: m_Connectors )
     {
-        ConnectorModel::End& l_rFrom = i_connector->m_From;
-        ConnectorModel::End& l_rTo = i_connector->m_To;
-        if( m_Containers[l_rFrom.m_ItemID] == m_Containers[l_rTo.m_ItemID] )
+        const ConnectorModel::End& l_From = i_connector->m_From;
+        const ConnectorModel::End& l_To = i_connector->m_To;
+        if( m_Containers[l_From.m_ItemID] != m_Containers[l_To.m_ItemID] )
         {
+            l_Others.append(i_connector);
             continue;
         }
 
-        const QMap<ConnectorModel::End*, eConnectDirection> l_Placed{{&l_rFrom, l_rFrom.m_Direction}, {&l_rTo, l_rTo.m_Direction}};
-        const auto getArea = [this](const QUuid& p_ID)
+        const QPoint l_Begin = this->getEndPoint(l_From);
+        const QPoint l_End = this->getEndPoint(l_To);
+        const int l_label = DiagramLayout::getLabelWidth(*i_connector);
+        if( l_From.m_ItemID == l_To.m_ItemID )
         {
-            const QSize l_Size = m_Sizes[p_ID];
-            return QRect(m_Items[p_ID]->m_Position - QPoint(l_Size.width() / 2, l_Size.height() / 2), l_Size);
-        };
-        const QRect l_From = getArea(l_rFrom.m_ItemID);
-        const QRect l_To = getArea(l_rTo.m_ItemID);
-        if( l_From.bottom() < l_To.top() )
-        {
-            l_rFrom.m_Direction = eConnectionDirection_Bottom;
-            l_rTo.m_Direction = eConnectionDirection_Top;
+            l_Finder.addBusyArea(QRect(l_Begin, QSize(qMax(SELF_CONNECTOR_WIDTH, l_label), SELF_CONNECTOR_HEIGHT)));
+            continue;
         }
-        else if( l_To.bottom() < l_From.top() )
+        QList<QPoint> l_Path = i_connector->m_ForcedPath;
+        if( !i_connector->m_isPathForced )
         {
-            l_rFrom.m_Direction = eConnectionDirection_Top;
-            l_rTo.m_Direction = eConnectionDirection_Bottom;
+            const bool l_isVertical = (eConnectionDirection_Top == l_From.m_Direction) || (eConnectionDirection_Bottom == l_From.m_Direction);
+            const int l_middle = (l_Begin.y() + l_End.y()) / 2;
+            l_Path = l_isVertical ? QList<QPoint>{QPoint(l_Begin.x(), l_middle), QPoint(l_End.x(), l_middle)} :
+                                    QList<QPoint>{QPoint(l_End.x(), l_Begin.y())};
         }
-        else if( l_From.right() < l_To.left() )
-        {
-            l_rFrom.m_Direction = eConnectionDirection_Right;
-            l_rTo.m_Direction = eConnectionDirection_Left;
-        }
-        else
-        {
-            // On the left, or one of them contains the other one
-            l_rFrom.m_Direction = eConnectionDirection_Left;
-            l_rTo.m_Direction = (l_To.right() < l_From.left()) ? eConnectionDirection_Right : eConnectionDirection_Left;
-        }
+        l_Finder.addPath(QList<QPoint>() << l_Begin << l_Path << l_End);
+        l_Finder.addLabel({l_Begin, l_From.m_Direction}, l_label);
+    }
 
-        for( ConnectorModel::End* i_end: {&l_rFrom, &l_rTo} )
+    // The closest ones first, as the other ones can go round them
+    std::stable_sort(l_Others.begin(), l_Others.end(), [this](const ConnectorModel* p_First, const ConnectorModel* p_Second)
+    {
+        const auto getDistance = [this](const ConnectorModel* p_Connector)
         {
-            if( m_PlacedEnds.contains(i_end) )
-            {
-                i_end->m_Direction = l_Placed[i_end];
-                continue;
-            }
-            const QSize l_Size = m_Sizes[i_end->m_ItemID];
-            if( nullptr == dynamic_cast<BoxModel*>(m_Items[i_end->m_ItemID]) )
-            {
-                continue;
-            }
-            const bool l_isVertical = (eConnectionDirection_Top == i_end->m_Direction) ||
-                                      (eConnectionDirection_Bottom == i_end->m_Direction);
-            const int l_length = l_isVertical ? l_Size.width() : l_Size.height();
-            // Next to the middle, which may already be used
-            const int l_used = l_Used[qMakePair(i_end->m_ItemID, static_cast<int>(i_end->m_Direction))]++;
-            const int l_distance = l_length / 2 + GRID + GRID * l_used;
-            i_end->m_HandleNumber = DiagramLayout::getHandle(qMin(l_distance, l_length - GRID));
+            return (m_Items[p_Connector->m_From.m_ItemID]->m_Position - m_Items[p_Connector->m_To.m_ItemID]->m_Position).manhattanLength();
+        };
+        return getDistance(p_First) < getDistance(p_Second);
+    });
+    for( ConnectorModel* i_connector: l_Others )
+    {
+        this->connectOther(*i_connector, l_Finder);
+    }
+}
+void DiagramLayout::connectOther(ConnectorModel& p_rConnector, PathFinder& p_rFinder)
+{
+    ConnectorModel::End& l_rFrom = p_rConnector.m_From;
+    ConnectorModel::End& l_rTo = p_rConnector.m_To;
+
+    // Only the containers of the ends have to be crossed
+    QSet<QUuid> l_ToCross;
+    for( const ConnectorModel::End* i_end: {&l_rFrom, &l_rTo} )
+    {
+        for( QUuid i_container = m_Containers[i_end->m_ItemID]; !i_container.isNull(); i_container = m_Containers[i_container] )
+        {
+            l_ToCross.insert(i_container);
         }
     }
+    QList<QRect> l_Obstacles;
+    QList<QRect> l_Crossed;
+    for( const QUuid& i_item: m_Items.keys() )
+    {
+        (l_ToCross.contains(i_item) ? l_Crossed : l_Obstacles).append(this->getArea(i_item));
+    }
+
+    const int l_label = DiagramLayout::getLabelWidth(p_rConnector);
+    const PathFinder::Path l_Path = p_rFinder.find(this->getPossibleEnds(l_rFrom.m_ItemID), this->getPossibleEnds(l_rTo.m_ItemID),
+                                                   l_label, l_Obstacles, l_Crossed);
+    if( eConnectionDirection_None == l_Path.m_From.m_Direction )
+    {
+        // Should not happen, as there is room between the items. The automatic path is kept.
+        return;
+    }
+
+    const auto placeEnd = [this](ConnectorModel::End& p_rEnd, const PathFinder::End& p_Found)
+    {
+        const bool l_isVertical = (eConnectionDirection_Top == p_Found.m_Direction) || (eConnectionDirection_Bottom == p_Found.m_Direction);
+        const QPoint l_Distance = p_Found.m_Point - this->getArea(p_rEnd.m_ItemID).topLeft();
+        p_rEnd.m_Direction = p_Found.m_Direction;
+        p_rEnd.m_HandleNumber = this->isBox(p_rEnd.m_ItemID) ? DiagramLayout::getHandle(l_isVertical ? l_Distance.x() : l_Distance.y()) : 0U;
+    };
+    placeEnd(l_rFrom, l_Path.m_From);
+    placeEnd(l_rTo, l_Path.m_To);
+    // The automatic path is the same when it is straight
+    p_rConnector.m_isPathForced = !l_Path.m_Corners.isEmpty();
+    p_rConnector.m_ForcedPath = l_Path.m_Corners;
+
+    p_rFinder.addPath(QList<QPoint>() << l_Path.m_From.m_Point << l_Path.m_Corners << l_Path.m_To.m_Point);
+    p_rFinder.addLabel(l_Path.m_From, l_label);
 }
 
 unsigned short DiagramLayout::getHandle(int p_distance)
@@ -1075,16 +1225,16 @@ int DiagramLayout::getLabelWidth(const ConnectorModel& p_Connector)
     // As they are displayed
     QString l_Label;
     const TransitionModel* l_Transition = dynamic_cast<const TransitionModel*>(&p_Connector);
-    const OwnershipModel* l_Ownership = dynamic_cast<const OwnershipModel*>(&p_Connector);
+    const RelationModel* l_Relation = dynamic_cast<const RelationModel*>(&p_Connector);
     if( nullptr != l_Transition )
     {
         l_Label = l_Transition->m_Event;
         l_Label += l_Transition->m_Guard.isEmpty() ? "" : ("[" + l_Transition->m_Guard + "]");
         l_Label += l_Transition->m_Action.isEmpty() ? "" : ("/" + l_Transition->m_Action);
     }
-    else if( (nullptr != l_Ownership) && !l_Ownership->m_AttributeNames.isEmpty() )
+    else if( nullptr != l_Relation )
     {
-        l_Label = l_Ownership->m_AttributeNames.first() + ((l_Ownership->m_AttributeNames.count() > 1) ? ", ..." : "");
+        l_Label = l_Relation->getDisplayedText();
     }
     return getWidth(l_Label);
 }

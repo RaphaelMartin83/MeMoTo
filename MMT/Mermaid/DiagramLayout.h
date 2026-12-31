@@ -4,13 +4,14 @@
 #include <QList>
 #include <QMap>
 #include <QRect>
-#include <QSet>
 #include <QSize>
 #include <QUuid>
 
 #include <Model/ConnectionDefinitions.h>
 #include <Model/ConnectorModel.h>
 #include <Model/DiagramModel.h>
+
+#include "PathFinder.h"
 
 class ItemModel;
 
@@ -21,11 +22,12 @@ class ItemModel;
 // and aligned with the ones they are connected to.
 // The content of a container is placed first, then the container is only one big item.
 //
-// Paths are only forced when the automatic ones would go through other items, or on each other.
+// Between items of the same container, paths are only forced when the automatic ones would go through other items,
+// or on each other. The other paths are found at the end, once everything is placed.
 class DiagramLayout
 {
 public:
-    // The top left corner of the diagram is at (0, 0)
+    // The top left corner of the items is at (0, 0). Paths may go a little further, to go round them.
     void arrange(DiagramModel& p_rModel);
 
 private:
@@ -54,6 +56,8 @@ private:
         bool m_isToHere = true;
         bool m_isFromUpper = true;
         int m_label = 0; // Width
+        int m_fromCardinality = 0; // Widths
+        int m_toCardinality = 0;
         QList<int> m_Nodes; // From the upper one to the lower one
         int m_upperX = 0;
         int m_lowerX = 0;
@@ -83,6 +87,13 @@ private:
     void writePaths(const QList<int>& p_Edges);
     void connectToItself(int p_node);
     void connectOthers();
+    void connectOther(ConnectorModel& p_rConnector, PathFinder& p_rFinder);
+
+    // Once everything is placed
+    QRect getArea(const QUuid& p_ID) const;
+    bool isBox(const QUuid& p_ID) const;
+    QPoint getEndPoint(const ConnectorModel::End& p_End) const;
+    QList<PathFinder::End> getPossibleEnds(const QUuid& p_ID) const;
 
     void moveContent(DiagramModel& p_rContent, const QUuid& p_Container, const QPoint& p_Offset);
     // The number of the handle which is at this distance of the beginning of the side
@@ -96,7 +107,6 @@ private:
     QMap<QUuid, QSize> m_Sizes;
     // The connectors whose path is written with the content of a container
     QMap<QUuid, QList<ConnectorModel*>> m_Written;
-    QSet<const ConnectorModel::End*> m_PlacedEnds;
 
     // Data of the content being arranged
     QList<Node> m_Nodes;

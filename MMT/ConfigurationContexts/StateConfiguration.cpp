@@ -24,6 +24,13 @@ StateConfiguration::StateConfiguration()
     m_StereotypeLabel->setFixedHeight(30);
     m_StereotypeEdit = new ConfigLineEdit(this);
 
+    m_DescriptionLabel = new QLabel("Description:");
+    m_DescriptionLabel->setFixedHeight(30);
+    m_DescriptionEdit = new QPlainTextEdit();
+    m_DescriptionEdit->setFixedHeight(100);
+    // The enter key adds a line, so only the tab key can leave the text
+    m_DescriptionEdit->setTabChangesFocus(true);
+
     m_ColorSelection = new QComboBox();
     m_ColorSelection->addItems(QColor::colorNames());
 
@@ -44,12 +51,15 @@ StateConfiguration::StateConfiguration()
     m_Layout->addWidget(m_StereotypeLabel, 6, 0, 1, -1, Qt::Alignment());
     m_Layout->addWidget(m_StereotypeEdit, 7, 0, 1, -1, Qt::Alignment());
 
-    m_Layout->addWidget(m_ColorSelection, 8, 0, 1, -1, Qt::Alignment());
+    m_Layout->addWidget(m_DescriptionLabel, 8, 0, 1, -1, Qt::Alignment());
+    m_Layout->addWidget(m_DescriptionEdit, 9, 0, 1, -1, Qt::Alignment());
 
-    m_Layout->addWidget(m_CancelButton, 9, 0, 1, 1, Qt::Alignment());
-    m_Layout->addWidget(m_OKButton, 9, 1, 1, 1, Qt::Alignment());
+    m_Layout->addWidget(m_ColorSelection, 10, 0, 1, -1, Qt::Alignment());
 
-    m_Layout->addWidget(m_emptySpace, 10, 0, -1, -1, Qt::Alignment());
+    m_Layout->addWidget(m_CancelButton, 11, 0, 1, 1, Qt::Alignment());
+    m_Layout->addWidget(m_OKButton, 11, 1, 1, 1, Qt::Alignment());
+
+    m_Layout->addWidget(m_emptySpace, 12, 0, -1, -1, Qt::Alignment());
 
     this->setVisible(false);
 
@@ -94,6 +104,15 @@ QString StateConfiguration::getStereotype() const
 void StateConfiguration::setStereotype(const QString& p_Stereotype)
 {
     m_StereotypeEdit->setText(p_Stereotype);
+}
+
+QStringList StateConfiguration::getDescription() const
+{
+    return m_DescriptionEdit->toPlainText().split('\n', Qt::SkipEmptyParts);
+}
+void StateConfiguration::setDescription(const QStringList& p_Description)
+{
+    m_DescriptionEdit->setPlainText(p_Description.join('\n'));
 }
 
 QColor StateConfiguration::getColor() const

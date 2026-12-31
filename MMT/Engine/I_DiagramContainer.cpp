@@ -257,7 +257,10 @@ bool I_DiagramContainer::importMermaid(const QString& p_Mermaid, QStringList& p_
     l_Position.setX(qMax(l_Position.x(), IMPORT_MARGIN));
     l_Position.setY(qMax(l_Position.y() + (l_Previous.isEmpty() ? 0 : IMPORT_MARGIN), IMPORT_MARGIN));
     l_Model.translate(GridReferential::getPointOnGrid(l_Position));
-    this->addContent(l_Model);
+    for( const QString& i_name: this->addContent(l_Model) )
+    {
+        p_rRemarks.append("The diagram already has another " + i_name + ": the imported one is ignored");
+    }
 
     QRect l_Imported;
     for( const I_Selectable* i_item: this->getAllSelectables() )
@@ -515,6 +518,7 @@ void I_DiagramContainer::deleteConnectableConnections(I_Connectable* p_Connectab
 void I_DiagramContainer::fillModel(DiagramModel& p_rModel) const
 {
     I_ContainersContainer::fillModel(p_rModel);
+    p_rModel.m_Mermaid = m_Mermaid;
 
     for( const I_Connector* i_connector: m_Connectors )
     {
@@ -529,12 +533,19 @@ void I_DiagramContainer::fromJson(const QJsonObject& p_Json)
     this->addContent(l_Model);
 }
 
-void I_DiagramContainer::addContent(const DiagramModel& p_Model)
+QStringList I_DiagramContainer::addContent(const DiagramModel& p_Model)
 {
+    DiagramModel l_Merged;
+    l_Merged.m_Mermaid = m_Mermaid;
+    const QStringList l_Ret = l_Merged.mergeMermaid(p_Model.m_Mermaid);
+    m_Mermaid = l_Merged.m_Mermaid;
+
     this->createItems(p_Model, [this](I_Tool* p_Tool, const ItemModel& p_Item)
     {
         p_Tool->use(p_Item.toJson(), this);
     });
+
+    return l_Ret;
 }
 
 void I_DiagramContainer::createItems(const DiagramModel& p_Model,
@@ -718,6 +729,7 @@ void I_DiagramContainer::findConfigurationCanceled()
 void I_DiagramContainer::clearAll()
 {
     I_ContainersContainer::clearAll();
+    m_Mermaid = QJsonObject();
 
     while(0U != m_Connectors.count())
     {

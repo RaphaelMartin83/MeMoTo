@@ -1,4 +1,5 @@
 #include <QBrush>
+#include <QPen>
 #include <QTextDocument>
 #include <QTextOption>
 
@@ -17,18 +18,13 @@ static const unsigned short SQUARE_TEXT_LABELS_HEIGHT = 15U;
 static const QColor DEFAULT_SQUARE_COLOR("blanchedalmond");
 static const unsigned short SQUARE_CLEARANCE = static_cast<unsigned short>(GridReferential::getGridDistance(100U));
 
-static QColor readColor(const QString& p_Color)
-{
-    const QColor l_Ret(p_Color);
-    return l_Ret.isValid() ? l_Ret : DEFAULT_SQUARE_COLOR;
-}
-
 I_SquarishGraphicsItem::I_SquarishGraphicsItem(const QPoint& p_Pos, const QString& p_Name,
                                               unsigned short p_Width,
                                               unsigned short p_Height,
                                               BoxModel* p_Model):
     I_ContainerGraphicsItem(p_Pos, (nullptr != p_Model) ? p_Model : new BoxModel())
   , m_Model(this->getModelAs<BoxModel>())
+  , m_DefaultColor(DEFAULT_SQUARE_COLOR)
   , m_Rect(nullptr)
   , m_Handles()
   , m_SelectedHandlesDirection(eConnectionDirection_None)
@@ -92,6 +88,7 @@ I_SquarishGraphicsItem::I_SquarishGraphicsItem(const QPoint& p_Pos, const QStrin
 I_SquarishGraphicsItem::I_SquarishGraphicsItem(const QJsonObject& p_Json, BoxModel* p_Model):
     I_ContainerGraphicsItem(p_Json, (nullptr != p_Model) ? p_Model : new BoxModel())
   , m_Model(this->getModelAs<BoxModel>())
+  , m_DefaultColor(DEFAULT_SQUARE_COLOR)
 {
     m_Rect = new GraphicsRoundedRectItem(QRect(
                                        this->getPos().x() - (m_Model->m_Width/2),
@@ -139,7 +136,7 @@ I_SquarishGraphicsItem::I_SquarishGraphicsItem(const QJsonObject& p_Json, BoxMod
     m_BotDoubleArrow->setVisible(false);
     this->addToGroup(m_BotDoubleArrow);
 
-    this->setColor(readColor(m_Model->m_Color));
+    this->displayModelColor();
 
     I_SquarishGraphicsItem::refreshDisplay();
 }
@@ -226,8 +223,40 @@ const QString& I_SquarishGraphicsItem::getName() const
 }
 void I_SquarishGraphicsItem::setColor(QColor p_Color)
 {
-    m_Rect->setBrush(p_Color);
-    m_Model->m_Color = this->getColorName();
+    // The forms give the color back when it has not been changed. It is kept as it was written, or not chosen.
+    if( p_Color != this->getColor() )
+    {
+        m_Rect->setBrush(p_Color);
+        m_Model->m_Color = this->getColorName();
+    }
+}
+void I_SquarishGraphicsItem::displayModelColor()
+{
+    if( m_isFrame )
+    {
+        return;
+    }
+
+    const QColor l_Color(m_Model->m_Color);
+    m_Rect->setBrush(l_Color.isValid() ? l_Color : m_DefaultColor);
+    if( !l_Color.isValid() )
+    {
+        m_Model->m_Color.clear();
+    }
+}
+void I_SquarishGraphicsItem::setDefaultColor(const QColor& p_Color)
+{
+    m_DefaultColor = p_Color;
+    this->displayModelColor();
+}
+void I_SquarishGraphicsItem::displayAsFrame()
+{
+    m_isFrame = true;
+    m_Model->m_Color.clear();
+    m_Rect->setBrush(Qt::NoBrush);
+    m_Rect->setPen(QPen(Qt::DashLine));
+    m_NameGraphicsItem->setVisible(false);
+    m_LineUnderTitle->setVisible(false);
 }
 QColor I_SquarishGraphicsItem::getColor() const
 {
@@ -701,7 +730,7 @@ void I_SquarishGraphicsItem::fromJson(const QJsonObject& p_Json)
     I_ContainerGraphicsItem::fromJson(p_Json);
 
     m_NameGraphicsItem->setPlainText(m_Model->m_Name);
-    this->setColor(readColor(m_Model->m_Color));
+    this->displayModelColor();
 }
 
 void I_SquarishGraphicsItem::setPlan(unsigned short p_Plan)

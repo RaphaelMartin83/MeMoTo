@@ -5,6 +5,7 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QStandardPaths>
+#include <QScrollBar>
 #include <QMimeData>
 
 #include <Engine/ErrorDisplayer.h>
@@ -356,14 +357,18 @@ void MainWindow::initGUI(const QIcon& logo)
 
     m_PrevDiagButton = new QPushButton("<-");
     Q_ASSERT(nullptr != m_PrevDiagButton);
-    m_PrevDiagButton->setFixedWidth(47);
     m_NextDiagButton = new QPushButton("->");
     Q_ASSERT(nullptr != m_NextDiagButton);
-    m_NextDiagButton->setFixedWidth(47);
 
     m_ToolBoxView = new QGraphicsView();
     Q_ASSERT(nullptr != m_ToolBoxView);
-    m_ToolBoxView->setFixedWidth(100);
+    // The scroll bar must not hide the tools. Its width depends on the theme.
+    const int l_toolBoxWidth = 100 + m_ToolBoxView->verticalScrollBar()->sizeHint().width();
+    m_ToolBoxView->setFixedWidth(l_toolBoxWidth);
+    // Both buttons are as wide as the tools, with the space between them
+    const int l_buttonWidth = (l_toolBoxWidth - 6) / 2;
+    m_PrevDiagButton->setFixedWidth(l_buttonWidth);
+    m_NextDiagButton->setFixedWidth(l_buttonWidth);
     m_DiagramView = new DiagramGraphicsView();
     Q_ASSERT(nullptr != m_DiagramView);
     m_DiagramView->setMinimumWidth(700);
@@ -518,85 +523,29 @@ void MainWindow::keyPressEvent(QKeyEvent* p_Event)
         }
         break;
     case Qt::Key::Key_F1:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(0U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(0U);
-        }
-        break;
     case Qt::Key::Key_F2:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(1U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(1U);
-        }
-        break;
     case Qt::Key::Key_F3:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(2U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(2U);
-        }
-        break;
     case Qt::Key::Key_F4:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(3U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(3U);
-        }
-        break;
     case Qt::Key::Key_F5:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(4U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(4U);
-        }
-        break;
     case Qt::Key::Key_F6:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(5U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(5U);
-        }
-        break;
     case Qt::Key::Key_F7:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(6U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(6U);
-        }
-        break;
     case Qt::Key::Key_F8:
+    case Qt::Key::Key_F9:
+    case Qt::Key::Key_F10:
+    case Qt::Key::Key_F11:
+    case Qt::Key::Key_F12:
+    {
+        const unsigned short l_number = p_Event->key() - Qt::Key::Key_F1;
         if( p_Event->modifiers() == Qt::AltModifier )
         {
-            this->switchToContext(7U);
+            this->switchToContext(l_number);
         }
         else
         {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(7U);
+            m_Diagrams[m_CurrentDiagramID]->selectToolByID(l_number);
         }
         break;
+    }
     case Qt::Key::Key_Delete:
         m_Diagrams[m_CurrentDiagramID]->deletePressed();
         break;

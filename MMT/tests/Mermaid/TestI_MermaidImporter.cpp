@@ -1,9 +1,13 @@
 #include <TestI_MermaidImporter.h>
 
+#include <QJsonArray>
 #include <QRegularExpression>
 
 #include <Mermaid/I_MermaidImporter.h>
+#include <Mermaid/MermaidData.h>
+#include <Model/ConnectorModel.h>
 #include <Model/ItemTypes.h>
+#include <Model/NoteModel.h>
 #include <Model/StateModel.h>
 
 QTEST_APPLESS_MAIN(TestI_MermaidImporter)
@@ -13,21 +17,27 @@ class FakeImporter: public I_MermaidImporter
 {
 public:
     using I_MermaidImporter::unescape;
-    using I_MermaidImporter::getColor;
+    using I_MermaidImporter::fillComments;
+    using I_MermaidImporter::fillItem;
+    using I_MermaidImporter::takeComments;
     using I_MermaidImporter::addCssClass;
 
     QStringList m_Lines;
+    QString m_OpenedBlock;
 
 protected:
+    QString getOpenedBlock() const { return m_OpenedBlock; }
     QStringList getHeaders() const { return QStringList() << "fake" << "fake-v2"; }
     void clear() { m_Lines.clear(); }
     bool readLine(const QString& p_Line)
     {
-        if( p_Line.contains("unknown") || p_Line.contains(QRegularExpression("^(style|classDef|cssClass) ")) )
+        if( p_Line.contains("unknown") || p_Line.contains(QRegularExpression("^(style|classDef|cssClass|class A,|click|link|direction|acc|hide) ?")) )
         {
             return false;
         }
         m_Lines.append(p_Line);
+        this->takeComments(p_Line);
+        m_OpenedBlock = p_Line.startsWith("block ") ? p_Line.section(' ', 1) : m_OpenedBlock;
         return true;
     }
     void build(DiagramModel& p_rModel)
@@ -36,6 +46,7 @@ protected:
         {
             std::shared_ptr<StateModel> l_State = std::make_shared<StateModel>();
             l_State->m_Name = i_line;
+            this->fillItem(i_line, i_line, *l_State);
             p_rModel.add(ItemTypes::STATE, l_State);
         }
     }
@@ -143,13 +154,15 @@ void TestI_MermaidImporter::colors()
     FakeImporter l_Importer;
     DiagramModel l_Model;
     QStringList l_Remarks;
-    QVERIFY(l_Importer.fromMermaid("fake\n" + line, l_Model, l_Remarks));
+    QVERIFY(l_Importer.fromMermaid("fake\nA\nB\n" + line, l_Model, l_Remarks));
     QCOMPARE(l_Remarks, QStringList());
     if( !line.contains("cssClass") )
     {
         l_Importer.addCssClass("A", "mine");
     }
-    QCOMPARE(l_Importer.getColor("A"), color);
+    StateModel l_State;
+    l_Importer.fillItem("A", "A", l_State);
+    QCOMPARE(l_State.m_Color, color);
 }
 
 void TestI_MermaidImporter::unescape_data()
@@ -170,4 +183,98 @@ void TestI_MermaidImporter::unescape()
     QFETCH(QString, text);
     QFETCH(QString, unescaped);
     QCOMPARE(FakeImporter::unescape(text), unescaped);
+}
+
+void TestI_MermaidImporter::keptByDiagram()
+{
+    FakeImporter l_Importer;
+    DiagramModel l_Model;
+    QStringList l_Remarks;
+    QVERIFY(l_Importer.fromMermaid("---\ntitle: Mine\nconfig:\n  theme: dark\n---\n%%{init: {}}%%\nfake\n%% about A\nA\n"
+                                   "direction LR\ndirection TB\naccTitle: Title\naccDescr {\nSeveral\nlines\n}\n"
+                                   "classDef mine,other fill:pink\nclassDef mine stroke:red\n%% last", l_Model, l_Remarks));
+    QCOMPARE(l_Remarks, QStringList());
+    QCOMPARE(l_Importer.m_Lines, QStringList("A"));
+    QCOMPARE(l_Model.m_Mermaid[MermaidDiagramData::FRONT_MATTER].toString(), QString("title: Mine\nconfig:\n  theme: dark"));
+    QCOMPARE(l_Model.m_Mermaid[MermaidDiagramData::DIRECTIVES].toArray(), QJsonArray{"%%{init: {}}%%"});
+    // The other one is about an item
+    QCOMPARE(l_Model.m_Mermaid[MermaidDiagramData::COMMENTS].toArray(), QJsonArray{"%% last"});
+
+    // The last direction wins
+    QStringList l_Options;
+    for( const QJsonValue& i_option: l_Model.m_Mermaid[MermaidDiagramData::OPTIONS].toObject() )
+    {
+        l_Options.append(i_option.toString());
+    }
+    l_Options.sort();
+    QCOMPARE(l_Options, QStringList() << "accDescr: Several lines" << "accTitle: Title" << "direction TB");
+
+    const QJsonObject l_Classes = l_Model.m_Mermaid[MermaidDiagramData::CSS_CLASSES].toObject();
+    QCOMPARE(l_Classes["mine"].toString(), QString("fill:pink,stroke:red"));
+    QCOMPARE(l_Classes["other"].toString(), QString("fill:pink"));
+
+    // Nothing remains from the previous one
+    DiagramModel l_Next;
+    QVERIFY(l_Importer.fromMermaid("fake\nA", l_Next, l_Remarks));
+    QVERIFY(l_Next.m_Mermaid.isEmpty());
+}
+
+void TestI_MermaidImporter::keptByItems()
+{
+    FakeImporter l_Importer;
+    DiagramModel l_Model;
+    QStringList l_Remarks;
+    QVERIFY(l_Importer.fromMermaid("fake\n%% one\n%% two\nA\nB\nstyle A fill:rgb(1,2,3),stroke:red\n"
+                                   "click A href \"url\" \"tip\"\nblock A\ndirection LR", l_Model, l_Remarks));
+    QCOMPARE(l_Remarks, QStringList());
+    l_Importer.addCssClass("A", "mine");
+
+    StateModel l_A;
+    l_Importer.fillItem("A", "Name", l_A);
+    QCOMPARE(l_A.m_Color, QString());
+    QCOMPARE(l_A.m_Mermaid, (QJsonObject{{MermaidItemData::IDENTIFIER, "A"},
+                                         {MermaidItemData::FILL, "rgb(1,2,3)"},
+                                         {MermaidItemData::STYLE, "stroke:red"},
+                                         {MermaidItemData::CSS_CLASSES, QJsonArray{"mine"}},
+                                         {MermaidItemData::ACTIONS, QJsonArray{"click href \"url\" \"tip\""}},
+                                         {MermaidItemData::COMMENTS, QJsonArray{"%% one", "%% two"}},
+                                         {MermaidItemData::DIRECTION, "direction LR"}}));
+
+    // Nothing is kept when there is nothing special
+    StateModel l_B;
+    l_Importer.fillItem("B", "B", l_B);
+    QCOMPARE(l_B.m_Mermaid, QJsonObject());
+    // The exporter could not write this one
+    l_Importer.fillItem("not valid", "B", l_B);
+    QCOMPARE(l_B.m_Mermaid, QJsonObject());
+
+    ItemModel l_Item;
+    l_Importer.fillComments("A", l_Item);
+    QCOMPARE(l_Item.m_Mermaid, (QJsonObject{{MermaidItemData::COMMENTS, QJsonArray{"%% one", "%% two"}}}));
+}
+
+void TestI_MermaidImporter::notes()
+{
+    // With and without target
+    struct Importer: public FakeImporter
+    {
+        using I_MermaidImporter::addNote;
+    };
+    DiagramModel l_Model;
+    DiagramModel l_Container;
+    StateModel l_Target;
+    ItemModel* l_Note = nullptr;
+    Importer::addNote("a<br/>b #lt;c#gt;", &l_Target, ConnectableTypes::STATE, l_Container, l_Model, l_Note);
+    QCOMPARE(int(l_Container.getItems(ItemTypes::NOTE).count()), 1);
+    QCOMPARE(dynamic_cast<NoteModel&>(*l_Note).m_Text, QString("a\nb <c>"));
+    QCOMPARE(int(l_Model.getItems(ItemTypes::NOTE_LINK).count()), 1);
+    const ConnectorModel& l_Link = dynamic_cast<const ConnectorModel&>(*l_Model.getItems(ItemTypes::NOTE_LINK)[0]);
+    QCOMPARE(l_Link.m_From.m_ItemID, l_Note->m_ID);
+    QCOMPARE(l_Link.m_From.m_ItemType, QString(ConnectableTypes::NOTE));
+    QCOMPARE(l_Link.m_To.m_ItemID, l_Target.m_ID);
+    QCOMPARE(l_Link.m_To.m_ItemType, QString(ConnectableTypes::STATE));
+
+    Importer::addNote("free", nullptr, "", l_Model, l_Model, l_Note);
+    QCOMPARE(int(l_Model.getItems(ItemTypes::NOTE).count()), 1);
+    QCOMPARE(int(l_Model.getItems(ItemTypes::NOTE_LINK).count()), 1);
 }

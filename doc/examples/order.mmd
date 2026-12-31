@@ -1,0 +1,37 @@
+stateDiagram-v2
+    [*] --> Cart
+    Cart --> Checkout : checkout [cart not empty] / lockPrices()
+    Cart --> Cart : itemAdded / updateTotal()
+
+    state Checkout {
+        [*] --> Address
+        Address --> Payment : addressValid
+        Payment --> Address : back
+        Payment --> Authorizing : pay / callBank()
+    }
+
+    state isAccepted <<choice>>
+    Authorizing --> isAccepted : bankAnswered
+    isAccepted --> Preparing : [accepted] / sendReceipt()
+    isAccepted --> Payment : [refused and tries < 3] / tries++
+    isAccepted --> Cancelled : [refused] / unlockPrices()
+
+    Checkout --> Cart : abandon / unlockPrices()
+
+    state Fulfilment {
+        Preparing --> Shipped : parcelReady / notifyCustomer()
+        Shipped --> Delivered : parcelSigned
+        Shipped --> Lost : timeout [30 days]
+        Lost --> Preparing : resend
+    }
+
+    Preparing --> Cancelled : cancel / refund()
+    Delivered --> Returned : returnAsked [less than 14 days]
+    Returned --> Cancelled : parcelBack / refund()
+    Delivered --> [*]
+    Cancelled --> [*]
+
+    classDef good fill:#c8e6c9
+    classDef bad fill:#ffcdd2
+    class Delivered good
+    class Cancelled, Lost bad

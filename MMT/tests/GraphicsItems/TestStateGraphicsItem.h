@@ -11,4 +11,5 @@ private slots:
     void configuration();
     void search();
     void json();
+    void description();
 };

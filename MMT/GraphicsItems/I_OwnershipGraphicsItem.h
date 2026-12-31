@@ -1,15 +1,13 @@
 #ifndef I_OWNERSHIPGRAPHICSITEM_H
 #define I_OWNERSHIPGRAPHICSITEM_H
 
-#include <QGraphicsTextItem>
-
-#include <GraphicsItems/I_ConfigurableConnectorGraphicsItem.h>
+#include <GraphicsItems/I_RelationGraphicsItem.h>
 
 #include <Model/OwnershipModel.h>
 
-// A connector whose origin owns its destination: has a tip on the owner, and the names of the attributes
+// A relation whose origin owns its destination: its text is made of the names of the attributes
 class I_OwnershipGraphicsItem:
-        public I_ConfigurableConnectorGraphicsItem
+        public I_RelationGraphicsItem
 {
 public:
     I_OwnershipGraphicsItem(
@@ -19,7 +17,7 @@ public:
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             OwnershipModel* p_Model,
-            Qt::GlobalColor p_TipColor);
+            const RelationStyle& p_Style);
     I_OwnershipGraphicsItem(
             const I_Connectable* p_ConnectFrom,
             const I_Connectable* p_ConnectTo,
@@ -28,11 +26,11 @@ public:
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath,
             OwnershipModel* p_Model,
-            Qt::GlobalColor p_TipColor);
+            const RelationStyle& p_Style);
     I_OwnershipGraphicsItem(const QJsonObject& p_JsonObject,
             I_ConnectableContainer* p_Container,
             OwnershipModel* p_Model,
-            Qt::GlobalColor p_TipColor);
+            const RelationStyle& p_Style);
 
     void setAttributeNames(QList<QString> p_AttributeNames);
     const QList<QString>& getAttributesNames() const;
@@ -45,24 +43,9 @@ public:
     void openConfiguration();
     void applyConfiguration();
 
-    // I_Serializable
-    void fromJson(const QJsonObject& p_Json);
-
 private:
-    void setupTip();
-    void setupLabel();
-    void refreshDisplay();
-
-    void clear();
-
     // Belongs to I_GraphicsItem
     OwnershipModel* m_Model;
-
-    Qt::GlobalColor m_TipColor;
-    QGraphicsTextItem* m_Text;
-    QPoint m_LabelPosition;
-
-    QGraphicsPolygonItem* m_Tip;
 };
 
 #endif // I_OWNERSHIPGRAPHICSITEM_H

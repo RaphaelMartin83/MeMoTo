@@ -12,6 +12,10 @@ ClassConfiguration::ClassConfiguration()
     m_NameLabel->setFixedHeight(30);
     m_NameEdit = new ConfigLineEdit(static_cast<I_ConfigLineEditListener*>(this));
 
+    m_StereotypeLabel = new QLabel("Stereotype:");
+    m_StereotypeLabel->setFixedHeight(30);
+    m_StereotypeEdit = new ConfigLineEdit(static_cast<I_ConfigLineEditListener*>(this));
+
     m_ColorLabel = new QLabel("Color:");
     m_ColorSelection = new QComboBox();
     m_ColorSelection->addItems(QColor::colorNames());
@@ -37,6 +41,9 @@ ClassConfiguration::ClassConfiguration()
     unsigned short l_row = 0U;
     m_Layout->addWidget(m_NameLabel, l_row++, 0, 1, 1, Qt::Alignment());
     m_Layout->addWidget(m_NameEdit, l_row++, 0, 1, -1, Qt::Alignment());
+
+    m_Layout->addWidget(m_StereotypeLabel, l_row++, 0, 1, 1, Qt::Alignment());
+    m_Layout->addWidget(m_StereotypeEdit, l_row++, 0, 1, -1, Qt::Alignment());
 
     m_Layout->addWidget(m_ColorLabel, l_row++, 0, 1, 1, Qt::Alignment());
     m_Layout->addWidget(m_ColorSelection, l_row++, 0, 1, -1, Qt::Alignment());
@@ -76,6 +83,15 @@ QString ClassConfiguration::getName() const
 void ClassConfiguration::setName(const QString& p_Name)
 {
     m_NameEdit->setText(p_Name);
+}
+
+QString ClassConfiguration::getStereotype() const
+{
+    return m_StereotypeEdit->text();
+}
+void ClassConfiguration::setStereotype(const QString& p_Stereotype)
+{
+    m_StereotypeEdit->setText(p_Stereotype);
 }
 
 QList<QString> ClassConfiguration::getMethods() const

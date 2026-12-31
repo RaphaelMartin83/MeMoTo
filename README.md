@@ -25,7 +25,7 @@ Let's assume you are developing a critical/complex system and need code to be ge
 
 - left click to select, right click to perform action
 - Switch between diagrams with ctrl+tab
-- Switch between tools with F1, F2 etc...
+- Switch between tools with F1, F2 etc... up to F12
 - Save with ctrl+s
 - Save as with ctrl+shift+s
 - load with ctrl+o
@@ -50,26 +50,32 @@ Let's assume you are developing a critical/complex system and need code to be ge
 
 Note: The sharing feature works like when hosting a videogame. The person with de best connection should be the one hosting if possible. Everybody shall be under the same subnet (VPN works).
 
-### Export to mermaid
+### Mermaid
 
-Class diagrams and state machines can be exported to mermaid. Mermaid computes its own layout and does not have everything, so:
+Class diagrams and state machines can be exported to mermaid, and imported from it. A mermaid file which is imported then exported again keeps its meaning, but not its exact text: the order of the lines and the spaces may change.
+
+What MeMoTo does not display is kept in the .memoto file and written back at export: styles, `classDef`, `cssClass`, links and callbacks, title and configuration, directions, accessibility texts and comments.
+
+#### Export
+
+Mermaid computes its own layout and does not have everything, so:
 
 - Positions, sizes and paths are lost
 - Names of choices are not displayed, they are only in the identifiers
 - Stereotypes of transitions are not exported, as they are not displayed by MeMoTo either
 - Classes hiding their content are exported without it
 - Classes contained by another class are linked to it by a line named "contains"
+- Entry states are exported as states
+- Empty namespaces are not exported, mermaid refuses them
+- Attributes are written before methods
 
-### Import from mermaid
+#### Import
 
-Class diagrams and state diagrams can be imported from mermaid. What is imported is added below the current diagram, and can be undone. Mermaid files have no positions, so MeMoTo computes a layout. Then, everything can be moved. Some paths are forced to go round the other items: use "auto route" in their configuration if they do not fit anymore.
+What is imported is added below the current diagram, and can be undone. Mermaid files have no positions, so MeMoTo computes a layout. Then, everything can be moved. Some paths are forced to go round the other items: use "auto route" in their configuration if they do not fit anymore.
 
-MeMoTo does not have everything either. The lines which are changed or ignored are listed once the file is imported:
-
-- Associations, dependencies and links without tip become aggregations, except the ones named "contains", which put a class into another one
-- Final states become states named "Final", forks and joins become states with a stereotype
-- Cardinalities, texts of inheritances, stereotypes of classes, namespaces, notes and directions are ignored
-- Only the background color is kept from the styles
+- Lines named "contains" put a class into another one, when it is possible
+- Identifiers with a dash or a dot are exported with underscores, and keep their name as a label
+- The lines MeMoTo does not understand are ignored, and listed once the file is imported
 
 # How to add a diagram type
 
@@ -84,7 +90,7 @@ MeMoTo does not have everything either. The lines which are changed or ignored a
 - Add the types of your items to ItemTypes and to DiagramModel::createItem, otherwise they are not loaded. DiagramModel is a whole diagram, without graphics
 - Engine is the base of the other folders and must not include them, except Model: it uses interfaces instead (checked by TestEngineDependencies)
 - You can create your tools and items implementing I_Tool and the item type you want
-- If mermaid has your type of diagram, inherit from I_MermaidExporter and implement toMermaid(), check StateMermaidExporter for an example. To import it, inherit from I_MermaidImporter and implement fromMermaid(), check StateMermaidImporter: DiagramLayout places the items. Mermaid only includes Model (checked by TestMermaidDependencies)
+- If mermaid has your type of diagram, inherit from I_MermaidExporter and implement toMermaid(), check StateMermaidExporter for an example. To import it, inherit from I_MermaidImporter and implement fromMermaid(), check StateMermaidImporter: DiagramLayout places the items. What mermaid has and your items do not is kept in ItemModel::m_Mermaid and DiagramModel::m_Mermaid (keys are in MermaidData): I_MermaidImporter::fillItem() reads it, I_MermaidExporter::addStyle() and addComments() write it back. Mermaid only includes Model (checked by TestMermaidDependencies)
 - Plug your diagram into MeMoToApplication::createDiagrams() method, you're good to go!
 
 # How to build

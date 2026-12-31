@@ -13,4 +13,9 @@ private slots:
     void escape();
     void quote();
     void style();
+    void keptStyle_data();
+    void keptStyle();
+    void keptData();
+    void keptIdentifiers();
+    void notes();
 };

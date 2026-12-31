@@ -1,4 +1,5 @@
 #include <QPainter>
+#include <QPen>
 
 #include "GraphicsRoundedRectItem.h"
 
@@ -27,6 +28,7 @@ void GraphicsRoundedRectItem::paint(QPainter* painter,
 
     QPen l_Pen(Qt::black);
     l_Pen.setWidth(1.0);
+    l_Pen.setStyle(this->pen().style());
 
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(l_Pen);

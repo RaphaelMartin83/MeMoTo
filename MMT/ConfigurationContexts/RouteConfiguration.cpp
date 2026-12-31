@@ -7,17 +7,20 @@ enum eRouteConfigurationRow
     eRouteConfigurationRow_AboveField,
     eRouteConfigurationRow_AutoRoute,
     eRouteConfigurationRow_Under,
-    eRouteConfigurationRow_Buttons,
+    // Several fields can be under the auto route
+    eRouteConfigurationRow_Buttons = eRouteConfigurationRow_Under + 20,
     eRouteConfigurationRow_EmptySpace
 };
 
-RouteConfiguration::RouteConfiguration(bool p_isBottomFilled)
+RouteConfiguration::RouteConfiguration(bool p_isBottomFilled):
+    m_underCount(0)
 {
     // Init widgets
     m_AutoRouteLabel = new QLabel("Auto route:");
     m_AutoRouteCheckBox = new QCheckBox();
     m_OKButton = new QPushButton("OK");
     m_CancelButton = new QPushButton("Cancel");
+    m_LastField = m_AutoRouteCheckBox;
 
     m_Layout = new QGridLayout();
 
@@ -58,11 +61,16 @@ void RouteConfiguration::addAboveRoute(QLabel* p_Label, QWidget* p_Field)
 
 void RouteConfiguration::addUnderRoute(QLabel* p_Label, QWidget* p_Field)
 {
-    m_Layout->addWidget(p_Label, eRouteConfigurationRow_Under, 0, 1, 1, Qt::Alignment());
-    m_Layout->addWidget(p_Field, eRouteConfigurationRow_Under, 1, 1, 1, Qt::Alignment());
+    const int l_row = eRouteConfigurationRow_Under + m_underCount;
+    Q_ASSERT(l_row < eRouteConfigurationRow_Buttons);
+    m_underCount++;
+
+    m_Layout->addWidget(p_Label, l_row, 0, 1, 1, Qt::Alignment());
+    m_Layout->addWidget(p_Field, l_row, 1, 1, 1, Qt::Alignment());
 
     // The tab key follows the display, not the order of creation
-    QWidget::setTabOrder(m_AutoRouteCheckBox, p_Field);
+    QWidget::setTabOrder(m_LastField, p_Field);
+    m_LastField = p_Field;
 }
 
 bool RouteConfiguration::getAutoRoute() const

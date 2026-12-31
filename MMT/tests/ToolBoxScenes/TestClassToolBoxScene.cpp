@@ -25,8 +25,9 @@ void TestClassToolBoxScene::tools()
         l_Names.append(i_tool->getItemName());
     }
     QCOMPARE(l_Names, QStringList() << "Mouse" << "Classes" << "ExternalClass" << "Generalizations"
-             << "Compositions" << "Aggregations" << "Implementations");
-    QCOMPARE(l_ToolBox.getToolsQuantity(), ushort(7));
+             << "Compositions" << "Aggregations" << "Implementations"
+             << "Associations" << "Namespaces" << "Notes" << "NoteLinks");
+    QCOMPARE(l_ToolBox.getToolsQuantity(), ushort(11));
     QCOMPARE(l_ToolBox.getCurrentToolID(), ushort(0));
 }
 
@@ -53,11 +54,11 @@ void TestClassToolBoxScene::clickSelectsTool_data()
     QTest::addColumn<int>("expected");
 
     QTest::newRow("above") << -10.0 << 0;
-    for( int i_tool = 0; i_tool < 7; i_tool++ )
+    for( int i_tool = 0; i_tool < 11; i_tool++ )
     {
         QTest::addRow("tool %d", i_tool) << (i_tool + 0.5)*80 << i_tool;
     }
-    QTest::newRow("below") << 7*80 + 10.0 << 6;
+    QTest::newRow("below") << 11*80 + 10.0 << 10;
 }
 void TestClassToolBoxScene::clickSelectsTool()
 {
@@ -85,6 +86,6 @@ void TestClassToolBoxScene::selectByID()
 
     // Limited to the last tool
     l_ToolBox.selectByID(50U);
-    QCOMPARE(int(l_ToolBox.getCurrentToolID()), 6);
-    QCOMPARE(selection(l_ToolBox), QRectF(10, 6*80 + 0, 80, 80));
+    QCOMPARE(int(l_ToolBox.getCurrentToolID()), 10);
+    QCOMPARE(selection(l_ToolBox), QRectF(10, 10*80 + 0, 80, 80));
 }

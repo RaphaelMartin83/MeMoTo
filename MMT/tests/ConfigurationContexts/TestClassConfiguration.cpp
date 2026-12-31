@@ -17,6 +17,10 @@ void TestClassConfiguration::fields()
     l_Config.setName("MyClass");
     QCOMPARE(l_Config.getName(), QString("MyClass"));
 
+    l_Config.setStereotype("<<interface>>");
+    QCOMPARE(l_Config.getStereotype(), QString("<<interface>>"));
+    QCOMPARE(findUnderLabel<QLineEdit>(l_Config, "Stereotype:")->text(), QString("<<interface>>"));
+
     l_Config.setColor("red");
     QCOMPARE(l_Config.getColor(), QColor(Qt::red));
 

@@ -15,4 +15,7 @@ private slots:
     void colors();
     void unescape_data();
     void unescape();
+    void keptByDiagram();
+    void keptByItems();
+    void notes();
 };

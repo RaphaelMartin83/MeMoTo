@@ -3,14 +3,11 @@
 
 #include <CommonGraphics/ConfigList.h>
 
-#include <ConfigurationContexts/RouteConfiguration.h>
-
-#include <Engine/I_ConfigLineEditListener.h>
+#include <ConfigurationContexts/RelationConfiguration.h>
 
 // The form of the aggregations and the compositions
 class OwnershipConfiguration:
-        public RouteConfiguration,
-        public I_ConfigLineEditListener
+        public RelationConfiguration
 {
     Q_OBJECT
 
@@ -22,10 +19,6 @@ public:
 
     // I_ConfigurationContent
     void setFocusOnFirstZone();
-
-    // I_ConfigLineEditListener
-    void enterPressed();
-    void escapePressed();
 
 public slots:
     void attributesChanged();

@@ -4,7 +4,8 @@
 #include "MeMoToLoader.h"
 #include "ErrorDisplayer.h"
 
-const int MeMoToLoader::FORMAT_VERSION = 1;
+// 2: associations, texts and cardinalities of the relations. The previous MeMoTo would lose them.
+const int MeMoToLoader::FORMAT_VERSION = 2;
 
 static const char* s_FormatVersionKey = "FormatVersion";
 

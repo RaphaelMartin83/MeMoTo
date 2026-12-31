@@ -8,4 +8,5 @@ private slots:
     void newItem();
     void json();
     void missingValues();
+    void mermaid();
 };

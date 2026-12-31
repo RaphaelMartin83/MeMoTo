@@ -13,4 +13,9 @@ private slots:
     void contained();
     void connectors();
     void unknownEnds();
+    void stereotypes_data();
+    void stereotypes();
+    void relationTexts();
+    void namespaces();
+    void notes();
 };

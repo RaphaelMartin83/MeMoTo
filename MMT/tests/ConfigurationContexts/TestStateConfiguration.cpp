@@ -21,6 +21,11 @@ void TestStateConfiguration::fields()
     QCOMPARE(l_Config.getExitAction(), QString("stop()"));
     QCOMPARE(l_Config.getStereotype(), QString("thread"));
 
+    l_Config.setDescription(QStringList() << "one" << "two");
+    QCOMPARE(findUnderLabel<QPlainTextEdit>(l_Config, "Description:")->toPlainText(), QString("one\ntwo"));
+    findUnderLabel<QPlainTextEdit>(l_Config, "Description:")->setPlainText("one\n\nthree\n");
+    QCOMPARE(l_Config.getDescription(), QStringList() << "one" << "three");
+
     // Each value is under the right label
     QCOMPARE(findUnderLabel<QLineEdit>(l_Config, "Name:")->text(), QString("Idle"));
     QCOMPARE(findUnderLabel<QLineEdit>(l_Config, "Entry Action:")->text(), QString("start()"));

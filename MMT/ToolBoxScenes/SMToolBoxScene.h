@@ -24,11 +24,6 @@ public:
 private:
     QList<I_Tool*> m_ToolsList;
 
-    /*
-     * 6 items total for 600 pixels of widget minimum height
-     * Span for each tool is 100 pixels
-     * Thus, the implementation in mousepressed event callback
-     */
     QGraphicsRectItem* m_StateItem;
     QGraphicsPolygonItem* m_choiceItem;
     QGraphicsLineItem* m_transitionItemLine;

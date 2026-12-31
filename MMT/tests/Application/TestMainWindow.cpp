@@ -14,6 +14,8 @@
 #include <ConfigurationContexts/SharingConfiguration.h>
 #include <Engine/ErrorDisplayer.h>
 #include <MainWindow.h>
+#include <QScrollBar>
+
 #include <ToolBoxScenes/ClassToolBoxScene.h>
 #include <ToolBoxScenes/SMToolBoxScene.h>
 
@@ -94,6 +96,16 @@ static void pressShortcut(QKeySequence::StandardKey p_Key)
     QVERIFY(!l_Bindings.isEmpty());
     const QKeyCombination l_Keys = l_Bindings.first()[0];
     QTest::keyClick(s_Window, l_Keys.key(), l_Keys.keyboardModifiers());
+}
+
+static QGraphicsView* findToolBoxView()
+{
+    QGraphicsView* l_Ret = nullptr;
+    for( QGraphicsView* i_view: s_Window->findChildren<QGraphicsView*>() )
+    {
+        l_Ret = (nullptr == dynamic_cast<DiagramGraphicsView*>(i_view)) ? i_view : l_Ret;
+    }
+    return l_Ret;
 }
 
 void TestMainWindow::initTestCase()
@@ -218,13 +230,26 @@ void TestMainWindow::exportToMermaid()
     l_Formats->setCurrentText("svg");
 }
 
+void TestMainWindow::toolsAreVisible()
+{
+    // Even when there are too many of them for the height of the window
+    const QGraphicsView* l_ToolBoxView = findToolBoxView();
+    const QSize l_Size = s_Window->size();
+    s_Window->resize(s_Window->minimumSizeHint());
+    for( unsigned int i_diagram: {0U, 1U} )
+    {
+        s_Window->switchToContext(i_diagram, true);
+        QTRY_VERIFY(l_ToolBoxView->verticalScrollBar()->isVisible());
+        // With some space around them
+        QVERIFY(l_ToolBoxView->viewport()->width() >= l_ToolBoxView->sceneRect().width() + 10);
+        QVERIFY(!l_ToolBoxView->horizontalScrollBar()->isVisible());
+    }
+    s_Window->resize(l_Size);
+}
+
 void TestMainWindow::switchDiagram()
 {
-    QGraphicsView* l_ToolBoxView = nullptr;
-    for( QGraphicsView* i_view: s_Window->findChildren<QGraphicsView*>() )
-    {
-        l_ToolBoxView = (nullptr == dynamic_cast<DiagramGraphicsView*>(i_view)) ? i_view : l_ToolBoxView;
-    }
+    const QGraphicsView* l_ToolBoxView = findToolBoxView();
     QCOMPARE(s_Window->getCurrentDiagram(), static_cast<I_DiagramContainer*>(s_First));
     QCOMPARE(l_ToolBoxView->scene(), static_cast<QGraphicsScene*>(s_First->getToolBox()));
 
@@ -252,7 +277,7 @@ void TestMainWindow::switchDiagramKeys_data()
     QTest::addColumn<bool>("isFirst");
     QTest::newRow("F1") << int(Qt::Key_F1) << true;
     // Limited to the last diagram
-    for( int i_key = Qt::Key_F2; i_key <= Qt::Key_F8; i_key++ )
+    for( int i_key = Qt::Key_F2; i_key <= Qt::Key_F12; i_key++ )
     {
         QTest::addRow("F%d", i_key - Qt::Key_F1 + 1) << i_key << false;
     }
@@ -272,10 +297,10 @@ void TestMainWindow::toolKeys_data()
 {
     QTest::addColumn<int>("key");
     QTest::addColumn<int>("expected");
-    for( int i_tool = 0; i_tool < 8; i_tool++ )
+    for( int i_tool = 0; i_tool < 12; i_tool++ )
     {
-        // There are 7 tools
-        QTest::addRow("F%d", i_tool + 1) << Qt::Key_F1 + i_tool << qMin(i_tool, 6);
+        // There are 11 tools
+        QTest::addRow("F%d", i_tool + 1) << Qt::Key_F1 + i_tool << qMin(i_tool, 10);
     }
 }
 void TestMainWindow::toolKeys()

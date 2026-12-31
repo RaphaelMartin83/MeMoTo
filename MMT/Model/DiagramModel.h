@@ -34,6 +34,14 @@ public:
     // Replaces the content. The types which are not known are ignored.
     void fromJson(const QJsonObject& p_Json);
 
+    // Adds what another diagram had in mermaid. What this one already has is not replaced.
+    // Returns the names of what is different on both sides, for which the one of p_Other is ignored.
+    QStringList mergeMermaid(const QJsonObject& p_Other);
+
+    // What the diagram had in the mermaid file it comes from, and which MeMoTo does not display: title, direction...
+    // Kept to be written back, see MermaidData. It is not an item: the diagram may still be empty.
+    QJsonObject m_Mermaid;
+
     // Returns an empty item of the given type, or nullptr if the type is not known
     static Item createItem(const QString& p_Type);
 

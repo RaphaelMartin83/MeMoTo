@@ -1,10 +1,10 @@
 #ifndef GENERALIZATIONCONFIGURATION_H
 #define GENERALIZATIONCONFIGURATION_H
 
-#include <ConfigurationContexts/RouteConfiguration.h>
+#include <ConfigurationContexts/RelationConfiguration.h>
 
 class GeneralizationConfiguration:
-        public RouteConfiguration
+        public RelationConfiguration
 {
     Q_OBJECT
 

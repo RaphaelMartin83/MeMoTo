@@ -5,6 +5,7 @@
 #include <Model/ChoiceModel.h>
 #include <Model/DiagramModel.h>
 #include <Model/ItemTypes.h>
+#include <Model/NoteModel.h>
 #include <Model/StateModel.h>
 #include <Model/TransitionModel.h>
 
@@ -109,6 +110,15 @@ void TestDiagramModel::createItem()
     const DiagramModel::Item l_Item = DiagramModel::createItem(ItemTypes::STATE);
     QVERIFY(nullptr != dynamic_cast<StateModel*>(l_Item.get()));
     QVERIFY(l_Item != DiagramModel::createItem(ItemTypes::STATE));
+    for( const char* i_type: {ItemTypes::CLASS, ItemTypes::EXTERNAL_CLASS, ItemTypes::CHOICE, ItemTypes::INITIAL_STATE,
+                              ItemTypes::ENTRY_STATE, ItemTypes::FINAL_STATE, ItemTypes::FORK, ItemTypes::JOIN,
+                              ItemTypes::REGION, ItemTypes::NAMESPACE, ItemTypes::NOTE_LINK, ItemTypes::TRANSITION,
+                              ItemTypes::GENERALIZATION, ItemTypes::IMPLEMENTATION, ItemTypes::AGGREGATION,
+                              ItemTypes::COMPOSITION, ItemTypes::ASSOCIATION} )
+    {
+        QVERIFY2(nullptr != DiagramModel::createItem(i_type), i_type);
+    }
+    QVERIFY(nullptr != dynamic_cast<NoteModel*>(DiagramModel::createItem(ItemTypes::NOTE).get()));
     QVERIFY(nullptr == DiagramModel::createItem("Unknowns"));
     QVERIFY(nullptr == DiagramModel::createItem(""));
 }
@@ -130,4 +140,37 @@ void TestDiagramModel::translate()
     QCOMPARE(l_Outside->m_Position, QPoint(1100, 100));
     QCOMPARE(l_Inside->m_Position, QPoint(1110, 110));
     QCOMPARE(l_Transition->m_ForcedPath, QList<QPoint>() << QPoint(1001, -98) << QPoint(1003, -96));
+}
+
+void TestDiagramModel::mermaid()
+{
+    DiagramModel l_Diagram;
+    QVERIFY(!l_Diagram.toJson().contains("Mermaid"));
+    l_Diagram.m_Mermaid = QJsonObject{{"FrontMatter", "title: A"}};
+
+    DiagramModel l_Read;
+    l_Read.fromJson(l_Diagram.toJson());
+    QCOMPARE(l_Read.m_Mermaid, l_Diagram.m_Mermaid);
+    // Is not an item
+    QVERIFY(l_Read.isEmpty());
+    l_Read.fromJson(QJsonObject());
+    QVERIFY(l_Read.m_Mermaid.isEmpty());
+}
+
+void TestDiagramModel::mergeMermaid()
+{
+    DiagramModel l_Diagram;
+    const QJsonObject l_First{{"Text", "a"}, {"List", QJsonArray{"a", "b"}}, {"Object", QJsonObject{{"x", "1"}, {"y", "2"}}}};
+    // Nothing yet: everything is taken
+    QCOMPARE(l_Diagram.mergeMermaid(l_First), QStringList());
+    QCOMPARE(l_Diagram.m_Mermaid, l_First);
+    // Same thing again
+    QCOMPARE(l_Diagram.mergeMermaid(l_First), QStringList());
+    QCOMPARE(l_Diagram.m_Mermaid, l_First);
+
+    // What is already there wins
+    QCOMPARE(l_Diagram.mergeMermaid(QJsonObject{{"Text", "b"}, {"Other", "c"}, {"List", QJsonArray{"b", "c"}},
+                                                {"Object", QJsonObject{{"y", "3"}, {"z", "4"}}}}), QStringList() << "y" << "Text");
+    QCOMPARE(l_Diagram.m_Mermaid, (QJsonObject{{"Text", "a"}, {"Other", "c"}, {"List", QJsonArray{"a", "b", "c"}},
+                                               {"Object", QJsonObject{{"x", "1"}, {"y", "2"}, {"z", "4"}}}}));
 }

@@ -25,6 +25,8 @@ public:
 
     QString getName() const;
     void setName(const QString& p_Name);
+    QString getStereotype() const;
+    void setStereotype(const QString& p_Stereotype);
     QList<QString> getMethods() const;
     void setMethods(const QList<QString>& p_Methods);
     QList<QString> getAttributes() const;
@@ -56,6 +58,10 @@ private:
     // Name
     QLabel* m_NameLabel;
     ConfigLineEdit* m_NameEdit;
+
+    // Stereotype
+    QLabel* m_StereotypeLabel;
+    ConfigLineEdit* m_StereotypeEdit;
 
     // Color
     QLabel* m_ColorLabel;

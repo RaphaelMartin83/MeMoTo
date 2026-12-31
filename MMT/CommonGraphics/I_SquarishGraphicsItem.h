@@ -82,9 +82,20 @@ public:
     // I_GraphicsItem overrides
     virtual void setPlan(unsigned short p_Plan);
 
+protected:
+    // Only has a dashed border: no name and no color
+    void displayAsFrame();
+    // Displayed when no color has been chosen
+    void setDefaultColor(const QColor& p_Color);
+
 private:
+    void displayModelColor();
+
     // Belongs to I_GraphicsItem
     BoxModel* m_Model;
+
+    QColor m_DefaultColor;
+    bool m_isFrame = false;
 
     // Basic graphics
     GraphicsRoundedRectItem* m_Rect;

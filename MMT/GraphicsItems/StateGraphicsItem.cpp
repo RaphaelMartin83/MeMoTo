@@ -26,6 +26,9 @@ StateGraphicsItem::StateGraphicsItem(const QPoint& p_Pos,
     m_StereotypeGraphicsItem = new QGraphicsTextItem(m_Model->m_Stereotype);
     this->addToGroup(m_StereotypeGraphicsItem);
 
+    m_DescriptionGraphicsItem = new QGraphicsTextItem(m_Model->m_Description.join('\n'));
+    this->addToGroup(m_DescriptionGraphicsItem);
+
     StateGraphicsItem::refreshDisplay();
 }
 
@@ -42,10 +45,14 @@ StateGraphicsItem::StateGraphicsItem(const QJsonObject& p_JSonObject):
     m_StereotypeGraphicsItem = new QGraphicsTextItem(m_Model->m_Stereotype);
     this->addToGroup(m_StereotypeGraphicsItem);
 
+    m_DescriptionGraphicsItem = new QGraphicsTextItem(m_Model->m_Description.join('\n'));
+    this->addToGroup(m_DescriptionGraphicsItem);
+
     // Content
     this->setEntryAction(m_Model->m_EntryAction);
     this->setExitAction(m_Model->m_ExitAction);
     this->setStereotype(m_Model->m_Stereotype);
+    m_DescriptionGraphicsItem->setPlainText(m_Model->m_Description.join('\n'));
 
     StateGraphicsItem::refreshDisplay();
 }
@@ -60,6 +67,9 @@ StateGraphicsItem::~StateGraphicsItem()
 
     this->removeFromGroup(m_StereotypeGraphicsItem);
     delete m_StereotypeGraphicsItem;
+
+    this->removeFromGroup(m_DescriptionGraphicsItem);
+    delete m_DescriptionGraphicsItem;
 }
 
 void StateGraphicsItem::setEntryAction(const QString& p_EntryAction)
@@ -106,6 +116,16 @@ const QString& StateGraphicsItem::getStereotype() const
     return m_Model->m_Stereotype;
 }
 
+void StateGraphicsItem::setDescription(const QStringList& p_Description)
+{
+    m_Model->m_Description = p_Description;
+    m_DescriptionGraphicsItem->setPlainText(m_Model->m_Description.join('\n'));
+}
+const QStringList& StateGraphicsItem::getDescription() const
+{
+    return m_Model->m_Description;
+}
+
 void StateGraphicsItem::refreshDisplay()
 {
     I_SquarishGraphicsItem::refreshDisplay();
@@ -119,6 +139,9 @@ void StateGraphicsItem::refreshDisplay()
     m_StereotypeGraphicsItem->setPos(this->getPos().x() - this->getWidth()/2,
                                      this->getPos().y() - this->getHeight()/2 + (STATE_TEXT_LABELS_HEIGHT*4));
     m_StereotypeGraphicsItem->setDefaultTextColor(TEXT_GRAPHICS_COLOR);
+    m_DescriptionGraphicsItem->setPos(this->getPos().x() - this->getWidth()/2,
+                                      this->getPos().y() - this->getHeight()/2 + (STATE_TEXT_LABELS_HEIGHT*5));
+    m_DescriptionGraphicsItem->setDefaultTextColor(TEXT_GRAPHICS_COLOR);
 
     this->setZValue(getDepthFromPlan(this->getPlan()));
 }
@@ -166,6 +189,7 @@ QStringList StateGraphicsItem::getSearchFields() const
     l_Ret.append("EntryAction");
     l_Ret.append("ExitAction");
     l_Ret.append("Stereotype");
+    l_Ret.append("Description");
 
     return l_Ret;
 }
@@ -189,6 +213,10 @@ QString StateGraphicsItem::getDataFromField(const QString& p_FieldName) const
     {
         l_Ret = this->getStereotype();
     }
+    else if( "Description" == p_FieldName )
+    {
+        l_Ret = this->getDescription().join('\n');
+    }
 
     return l_Ret;
 }
@@ -203,6 +231,7 @@ void StateGraphicsItem::openConfiguration()
     this->getConfig<StateConfiguration>().setEntryAction(m_Model->m_EntryAction);
     this->getConfig<StateConfiguration>().setExitAction(m_Model->m_ExitAction);
     this->getConfig<StateConfiguration>().setStereotype(m_Model->m_Stereotype);
+    this->getConfig<StateConfiguration>().setDescription(m_Model->m_Description);
     this->getConfig<StateConfiguration>().setColor(this->getColorName());
 
     // Let's rock
@@ -214,6 +243,7 @@ void StateGraphicsItem::applyConfiguration()
     this->setEntryAction(this->getConfig<StateConfiguration>().getEntryAction());
     this->setExitAction(this->getConfig<StateConfiguration>().getExitAction());
     this->setStereotype(this->getConfig<StateConfiguration>().getStereotype());
+    this->setDescription(this->getConfig<StateConfiguration>().getDescription());
     this->setColor(this->getConfig<StateConfiguration>().getColor());
 
     this->getDiagramContainer()->changed(this);
@@ -228,6 +258,7 @@ void StateGraphicsItem::fromJson(const QJsonObject& p_Json)
     this->setEntryAction(m_Model->m_EntryAction);
     this->setExitAction(m_Model->m_ExitAction);
     this->setStereotype(m_Model->m_Stereotype);
+    m_DescriptionGraphicsItem->setPlainText(m_Model->m_Description.join('\n'));
 
     this->refreshDisplay();
 }

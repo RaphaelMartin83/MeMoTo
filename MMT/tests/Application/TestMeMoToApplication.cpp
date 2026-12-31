@@ -556,6 +556,6 @@ void TestMeMoToApplication::importMermaidAndOpen()
     QCOMPARE(run(QStringList() << "--import-mermaid" << writeMermaid("stateDiagram-v2\nA --> B"), &l_Text), s_StillRunningWithoutFile);
     QVERIFY(!l_Text.contains("Error is visible"));
     // What is not imported is told
-    QCOMPARE(run(QStringList() << "--import-mermaid" << writeMermaid("stateDiagram-v2\nA --> [*]"), &l_Text), s_StillRunningWithoutFile);
+    QCOMPARE(run(QStringList() << "--import-mermaid" << writeMermaid("stateDiagram-v2\nA == B"), &l_Text), s_StillRunningWithoutFile);
     QVERIFY(l_Text.contains("Error is visible"));
 }

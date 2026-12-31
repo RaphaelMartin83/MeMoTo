@@ -14,8 +14,7 @@ public:
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
-            ConnectorModel* p_Model,
-            Qt::PenStyle p_LineStyle = Qt::SolidLine);
+            ConnectorModel* p_Model);
     I_ArrowGraphicsItem(
             const I_Connectable* p_ConnectFrom,
             const I_Connectable* p_ConnectTo,
@@ -23,12 +22,10 @@ public:
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath,
-            ConnectorModel* p_Model,
-            Qt::PenStyle p_LineStyle = Qt::SolidLine);
+            ConnectorModel* p_Model);
     I_ArrowGraphicsItem(const QJsonObject& p_JsonObject,
             I_ConnectableContainer* p_Container,
-            ConnectorModel* p_Model,
-            Qt::PenStyle p_LineStyle = Qt::SolidLine);
+            ConnectorModel* p_Model);
 
     // I_Selectable
     QStringList getSearchFields() const;
@@ -41,7 +38,6 @@ protected:
 private:
     void setupArrow();
 
-    Qt::PenStyle m_LineStyle;
     QList<QGraphicsLineItem*> m_Arrow;
 };
 

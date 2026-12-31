@@ -11,7 +11,8 @@ typedef ConnectedItems<CompositionGraphicsItem> Fixture;
 
 static QString label(const CompositionGraphicsItem* p_Item)
 {
-    return findItem<QGraphicsTextItem>(p_Item)->toPlainText();
+    const QGraphicsTextItem* l_Text = findItem<QGraphicsTextItem>(p_Item);
+    return (nullptr != l_Text) ? l_Text->toPlainText() : "";
 }
 
 void TestCompositionGraphicsItem::init()
@@ -130,4 +131,22 @@ void TestCompositionGraphicsItem::json()
         QCOMPARE(i_item->getAttributesNames(), f.m_Connector->getAttributesNames());
         QCOMPARE(label(i_item), QString("m_First, ..."));
     }
+}
+
+void TestCompositionGraphicsItem::cardinalities()
+{
+    Fixture f;
+    f.m_Connector->setAttributeNames(QList<QString>() << "m_First");
+    f.m_Connector->setCardinalities("1", "2");
+    OwnershipConfiguration& l_Config = f.m_Connector->getConfig<OwnershipConfiguration>();
+    f.m_Connector->select();
+    QCOMPARE(l_Config.getFromCardinality(), QString("1"));
+    QCOMPARE(l_Config.getToCardinality(), QString("2"));
+    l_Config.setCardinalities("3", "4");
+    findButton(l_Config, "OK")->click();
+
+    QCOMPARE(f.m_Connector->getFromCardinality(), QString("3"));
+    QCOMPARE(f.m_Connector->getToCardinality(), QString("4"));
+    // The form has no other text
+    QCOMPARE(f.m_Connector->getAttributesNames(), QList<QString>() << "m_First");
 }

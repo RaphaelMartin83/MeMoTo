@@ -2,6 +2,7 @@
 
 #include <ConfigurationContexts/OwnershipConfiguration.h>
 
+#include <tests/stubs/CommonGraphics/ConfigLineEditStub.h>
 #include <tests/stubs/CommonGraphics/ConfigListStub.h>
 #include <tests/stubs/Engine/I_ConfigurationContentStub.h>
 #include <tests/stubs/WidgetFinder.h>
@@ -65,7 +66,11 @@ void TestOwnershipConfiguration::tabOrder()
     QCheckBox* l_AutoRoute = l_Config.findChild<QCheckBox*>();
     QCOMPARE(nextWithTab(&l_Config), l_Config.findChild<QListWidget*>());
     QCOMPARE(nextWithTab(l_Config.findChild<QListWidget*>()), l_AutoRoute);
-    QCOMPARE(nextWithTab(l_AutoRoute), findButton(l_Config, "Cancel"));
+    const QList<QLineEdit*> l_Cardinalities = l_Config.findChildren<QLineEdit*>();
+    QCOMPARE(int(l_Cardinalities.count()), 2);
+    QCOMPARE(nextWithTab(l_AutoRoute), l_Cardinalities[0]);
+    QCOMPARE(nextWithTab(l_Cardinalities[0]), l_Cardinalities[1]);
+    QCOMPARE(nextWithTab(l_Cardinalities[1]), findButton(l_Config, "Cancel"));
     QCOMPARE(nextWithTab(findButton(l_Config, "Cancel")), findButton(l_Config, "OK"));
 }
 

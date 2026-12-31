@@ -23,6 +23,9 @@ public:
 
     QUuid m_ID;
     QPoint m_Position;
+    // What the item had in the mermaid file it comes from, and which MeMoTo does not display: links, styles...
+    // Kept to be written back, see MermaidData. Not saved when there is nothing.
+    QJsonObject m_Mermaid;
 };
 
 #endif // ITEMMODEL_H

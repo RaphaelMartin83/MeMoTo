@@ -1,7 +1,7 @@
 #include "OwnershipConfiguration.h"
 
 OwnershipConfiguration::OwnershipConfiguration():
-    RouteConfiguration(false)
+    RelationConfiguration(false, false)
 {
     QLabel* l_AttributesLabel = new QLabel("Attributes:");
     l_AttributesLabel->setFixedHeight(30);
@@ -50,16 +50,6 @@ void OwnershipConfiguration::setAttributes(const QList<QString>& p_Attributes)
 void OwnershipConfiguration::setFocusOnFirstZone()
 {
     m_AttributesList->setFocus();
-}
-
-// I_ConfigLineEditListener
-void OwnershipConfiguration::enterPressed()
-{
-    this->OKPressed();
-}
-void OwnershipConfiguration::escapePressed()
-{
-    this->CancelPressed();
 }
 
 // Slots

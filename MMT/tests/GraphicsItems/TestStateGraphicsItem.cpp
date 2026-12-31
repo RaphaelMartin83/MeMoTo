@@ -40,7 +40,7 @@ void TestStateGraphicsItem::init()
     QCOMPARE(f.m_State->getConnectableType(), QString("State"));
     QCOMPARE(f.m_State->getSelectableType(), QString("States"));
     QCOMPARE(f.m_State->getSerializableName(), QString("States"));
-    QCOMPARE(f.texts(), QStringList() << "State" << "" << "" << "");
+    QCOMPARE(f.texts(), QStringList() << "State" << "" << "" << "" << "");
 }
 
 void TestStateGraphicsItem::actions()
@@ -52,12 +52,12 @@ void TestStateGraphicsItem::actions()
     QCOMPARE(f.m_State->getEntryAction(), QString("enter()"));
     QCOMPARE(f.m_State->getExitAction(), QString("exit()"));
     QCOMPARE(f.m_State->getStereotype(), QString("<<stereotype>>"));
-    QCOMPARE(f.texts(), QStringList() << "State" << "-> enter()" << "<- exit()" << "<<stereotype>>");
+    QCOMPARE(f.texts(), QStringList() << "State" << "-> enter()" << "<- exit()" << "<<stereotype>>" << "");
 
     // No arrow without action
     f.m_State->setEntryAction("");
     f.m_State->setExitAction("");
-    QCOMPARE(f.texts(), QStringList() << "State" << "" << "" << "<<stereotype>>");
+    QCOMPARE(f.texts(), QStringList() << "State" << "" << "" << "<<stereotype>>" << "");
 }
 
 void TestStateGraphicsItem::selection()
@@ -94,6 +94,7 @@ void TestStateGraphicsItem::configuration()
     l_Config.setEntryAction("enter()");
     l_Config.setExitAction("exit()");
     l_Config.setStereotype("<<stereotype>>");
+    l_Config.setDescription(QStringList() << "one" << "two");
     l_Config.setColor("red");
     findButton(l_Config, "OK")->click();
 
@@ -102,6 +103,7 @@ void TestStateGraphicsItem::configuration()
     QCOMPARE(f.m_State->getExitAction(), QString("exit()"));
     QCOMPARE(f.m_State->getStereotype(), QString("<<stereotype>>"));
     QCOMPARE(f.m_State->getColor(), l_Config.getColor());
+    QCOMPARE(f.m_State->getDescription(), QStringList() << "one" << "two");
     QCOMPARE(f.m_Diagram.m_changedCount, 1U);
 }
 
@@ -112,7 +114,7 @@ void TestStateGraphicsItem::search()
     f.m_State->setExitAction("exit()");
     f.m_State->setStereotype("<<stereotype>>");
 
-    QCOMPARE(f.m_State->getSearchFields(), QStringList() << "Name" << "EntryAction" << "ExitAction" << "Stereotype");
+    QCOMPARE(f.m_State->getSearchFields(), QStringList() << "Name" << "EntryAction" << "ExitAction" << "Stereotype" << "Description");
     QCOMPARE(f.m_State->getDataFromField("Name"), QString("State"));
     QCOMPARE(f.m_State->getDataFromField("EntryAction"), QString("enter()"));
     QCOMPARE(f.m_State->getDataFromField("ExitAction"), QString("exit()"));
@@ -137,4 +139,18 @@ void TestStateGraphicsItem::json()
         QCOMPARE(i_state->toJson(), l_Json);
         QCOMPARE(i_state->getEntryAction(), QString("enter()"));
     }
+}
+
+void TestStateGraphicsItem::description()
+{
+    Fixture f;
+    f.m_State->setDescription(QStringList() << "one" << "two");
+    QCOMPARE(f.m_State->getDescription(), QStringList() << "one" << "two");
+    QVERIFY(f.texts().contains("one\ntwo"));
+    QVERIFY(f.m_State->getDataFromField("Description").contains("two"));
+
+    StateGraphicsItem l_Loaded(f.m_State->toJson());
+    QCOMPARE(l_Loaded.getDescription(), QStringList() << "one" << "two");
+    f.m_State->setDescription(QStringList());
+    QVERIFY(!f.texts().contains("one\ntwo"));
 }

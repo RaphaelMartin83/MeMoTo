@@ -7,4 +7,5 @@ class TestClassModel: public QObject
 private slots:
     void json();
     void missingValues();
+    void stereotype();
 };

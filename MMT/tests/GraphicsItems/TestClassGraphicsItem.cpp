@@ -111,6 +111,7 @@ void TestClassGraphicsItem::configuration()
     QVERIFY(!l_Config.isContentToHide());
 
     l_Config.setName("Renamed");
+    l_Config.setStereotype("<<interface>>");
     l_Config.setMethods(QList<QString>() << "stop()");
     l_Config.setAttributes(QList<QString>() << "m_isStopped");
     l_Config.setContentToHide(true);
@@ -121,7 +122,8 @@ void TestClassGraphicsItem::configuration()
     QCOMPARE(f.m_Class->getMethodsList(), QList<QString>() << "stop()");
     QCOMPARE(f.m_Class->getAttributesList(), QList<QString>() << "m_isStopped");
     QCOMPARE(f.m_Class->getColor(), l_Config.getColor());
-    QCOMPARE(f.content(), QString());
+    QCOMPARE(f.m_Class->getStereotype(), QString("<<interface>>"));
+    QCOMPARE(f.content().trimmed(), QString("<<interface>>"));
     QCOMPARE(f.m_Diagram.m_changedCount, 1U);
 }
 
@@ -131,7 +133,7 @@ void TestClassGraphicsItem::search()
     f.m_Class->setMethodsList(QList<QString>() << "run()" << "stop()");
     f.m_Class->setAttributesList(QList<QString>() << "m_isRunning");
 
-    QCOMPARE(f.m_Class->getSearchFields(), QStringList() << "Name" << "Attributes" << "Methods");
+    QCOMPARE(f.m_Class->getSearchFields(), QStringList() << "Name" << "Attributes" << "Methods" << "Stereotype");
     QCOMPARE(f.m_Class->getDataFromField("Name"), QString("Class"));
     QCOMPARE(f.m_Class->getDataFromField("Methods"), QString("run();stop();"));
     QCOMPARE(f.m_Class->getDataFromField("Attributes"), QString("m_isRunning;"));
@@ -179,4 +181,23 @@ void TestClassGraphicsItem::jsonWithoutContent()
         QVERIFY(i_class->getAttributesList().isEmpty());
         QVERIFY(!i_class->isContentToHide());
     }
+}
+
+void TestClassGraphicsItem::stereotype()
+{
+    Fixture f;
+    f.m_Class->setMethodsList(QList<QString>() << "run()");
+    f.m_Class->setStereotype("<<interface>>");
+    QCOMPARE(f.m_Class->getStereotype(), QString("<<interface>>"));
+    QVERIFY(f.content().startsWith("<<interface>>\n"));
+    QVERIFY(f.content().contains("run()"));
+    QCOMPARE(f.m_Class->getDataFromField("Stereotype"), QString("<<interface>>"));
+
+    // Is not part of the content
+    f.m_Class->setContentToHide(true);
+    f.m_Class->refreshDisplay();
+    QCOMPARE(f.content().trimmed(), QString("<<interface>>"));
+
+    ClassGraphicsItem l_Loaded(f.m_Class->toJson());
+    QCOMPARE(l_Loaded.getStereotype(), QString("<<interface>>"));
 }

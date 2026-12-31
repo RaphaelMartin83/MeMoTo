@@ -33,11 +33,13 @@ public slots:
 protected:
     // Adds what is specific to a form, using the whole width above the auto route
     void addAboveRoute(QLabel* p_Label, QWidget* p_Field);
-    // Adds what is specific to a form, on one line between the auto route and the buttons
+    // Adds what is specific to a form, on one line between the auto route and the buttons, under the previous ones
     void addUnderRoute(QLabel* p_Label, QWidget* p_Field);
 
 private:
     QGridLayout* m_Layout;
+    int m_underCount;
+    QWidget* m_LastField;
 
     QLabel* m_AutoRouteLabel;
     QCheckBox* m_AutoRouteCheckBox;

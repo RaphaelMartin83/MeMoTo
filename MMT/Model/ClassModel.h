@@ -12,6 +12,7 @@ public:
     QJsonObject toJson() const;
     void fromJson(const QJsonObject& p_Json);
 
+    QString m_Stereotype;
     QList<QString> m_Methods;
     QList<QString> m_Attributes;
     bool m_isContentToHide = false;

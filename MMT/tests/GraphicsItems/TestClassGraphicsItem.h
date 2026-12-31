@@ -13,4 +13,5 @@ private slots:
     void search();
     void json();
     void jsonWithoutContent();
+    void stereotype();
 };

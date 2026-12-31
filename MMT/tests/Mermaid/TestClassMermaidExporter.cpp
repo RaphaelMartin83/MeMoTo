@@ -1,9 +1,14 @@
 #include <TestClassMermaidExporter.h>
 
+#include <QJsonArray>
+
 #include <Mermaid/ClassMermaidExporter.h>
+#include <Mermaid/MermaidData.h>
+#include <Model/AssociationModel.h>
 #include <Model/ClassModel.h>
 #include <Model/ExternalClassModel.h>
 #include <Model/ItemTypes.h>
+#include <Model/NoteModel.h>
 #include <Model/OwnershipModel.h>
 
 QTEST_APPLESS_MAIN(TestClassMermaidExporter)
@@ -48,7 +53,7 @@ void TestClassMermaidExporter::classes()
 
     QCOMPARE(toMermaid(l_Model), QString("classDiagram\n"
                                          "    class Car\n"
-                                         "    class List_int_[\"List#60;int#62;\"]\n"
+                                         "    class List~int~\n"
                                          "    class Class_1\n"
                                          "    class Road {\n"
                                          "        cross()\n"
@@ -140,4 +145,104 @@ void TestClassMermaidExporter::unknownEnds()
     addConnector(l_Model, ItemTypes::GENERALIZATION, QUuid::createUuid(), l_A);
 
     QCOMPARE(toMermaid(l_Model), QString("classDiagram\n    class A\n"));
+}
+
+void TestClassMermaidExporter::stereotypes_data()
+{
+    QTest::addColumn<QString>("stereotype");
+    QTest::addColumn<QStringList>("lines");
+    QTest::newRow("brackets") << "<<interface>>" << QStringList("<<interface>>");
+    QTest::newRow("no brackets") << "interface" << QStringList("<<interface>>");
+    QTest::newRow("several") << "<<a>> <<b>>" << (QStringList() << "<<a>>" << "<<b>>");
+    QTest::newRow("only brackets") << "<<>>" << QStringList();
+}
+void TestClassMermaidExporter::stereotypes()
+{
+    QFETCH(QString, stereotype);
+    QFETCH(QStringList, lines);
+    DiagramModel l_Model;
+    addClass(l_Model, "Car")->m_Stereotype = stereotype;
+    QCOMPARE(toMermaid(l_Model), lines.isEmpty() ? QString("classDiagram\n    class Car\n") :
+                                                   ("classDiagram\n    class Car {\n        " + lines.join("\n        ") + "\n    }\n"));
+}
+
+void TestClassMermaidExporter::relationTexts()
+{
+    DiagramModel l_Model;
+    const QUuid l_A = addClass(l_Model, "A")->m_ID;
+    const QUuid l_B = addClass(l_Model, "B")->m_ID;
+    std::shared_ptr<AssociationModel> l_Association =
+        std::dynamic_pointer_cast<AssociationModel>(addConnector(l_Model, ItemTypes::ASSOCIATION, l_A, l_B));
+    l_Association->m_Style.m_FromTip = eRelationTip_Circle;
+    l_Association->m_Style.m_ToTip = eRelationTip_Arrow;
+    l_Association->m_Style.m_isDashed = true;
+    l_Association->setText("uses: a lot");
+    l_Association->m_FromCardinality = "1";
+    l_Association->m_ToCardinality = "0..*";
+    l_Association->m_Mermaid.insert(MermaidItemData::COMMENTS, QJsonArray{"%% mine"});
+
+    QCOMPARE(toMermaid(l_Model), QString("classDiagram\n"
+                                         "    class A\n"
+                                         "    class B\n"
+                                         "    %% mine\n"
+                                         "    A \"1\" ()..> \"0..*\" B : uses#58; a lot\n"));
+}
+
+static std::shared_ptr<BoxModel> addNamespace(DiagramModel& p_rModel, const QString& p_Name)
+{
+    std::shared_ptr<BoxModel> l_Ret = std::make_shared<BoxModel>();
+    l_Ret->m_Name = p_Name;
+    p_rModel.add(ItemTypes::NAMESPACE, l_Ret);
+    return l_Ret;
+}
+void TestClassMermaidExporter::namespaces()
+{
+    DiagramModel l_Model;
+    std::shared_ptr<BoxModel> l_Farm = addNamespace(l_Model, "The farm");
+    addClass(l_Farm->m_Contained, "Barn");
+    addClass(addNamespace(l_Farm->m_Contained, "Birds")->m_Contained, "Duck");
+    // On one line when nothing else is into them
+    addClass(addNamespace(addNamespace(l_Model, "A")->m_Contained, "B")->m_Contained, "Deep");
+    // Mermaid refuses this one
+    addNamespace(addNamespace(l_Model, "Empty")->m_Contained, "Inside");
+    // Can't be into a class
+    std::shared_ptr<ClassModel> l_Class = addClass(l_Model, "Car");
+    addClass(addNamespace(l_Class->m_Contained, "C")->m_Contained, "Wheel");
+
+    QCOMPARE(toMermaid(l_Model), QString("classDiagram\n"
+                                         "    namespace The_farm[\"The farm\"] {\n"
+                                         "        namespace Birds {\n"
+                                         "            class Duck\n"
+                                         "        }\n"
+                                         "        class Barn\n"
+                                         "    }\n"
+                                         "    namespace A.B {\n"
+                                         "        class Deep\n"
+                                         "    }\n"
+                                         "    namespace C {\n"
+                                         "        class Wheel\n"
+                                         "    }\n"
+                                         "    class Car\n"));
+}
+
+void TestClassMermaidExporter::notes()
+{
+    DiagramModel l_Model;
+    const QUuid l_A = addClass(l_Model, "A")->m_ID;
+    const QUuid l_B = addClass(l_Model, "B")->m_ID;
+    std::shared_ptr<NoteModel> l_Note = std::make_shared<NoteModel>();
+    l_Note->m_Text = "about\n<both>";
+    l_Model.add(ItemTypes::NOTE, l_Note);
+    std::shared_ptr<NoteModel> l_Free = std::make_shared<NoteModel>();
+    l_Free->m_Text = "free";
+    l_Model.add(ItemTypes::NOTE, l_Free);
+    addConnector(l_Model, ItemTypes::NOTE_LINK, l_Note->m_ID, l_A);
+    addConnector(l_Model, ItemTypes::NOTE_LINK, l_B, l_Note->m_ID);
+
+    QCOMPARE(toMermaid(l_Model), QString("classDiagram\n"
+                                         "    class A\n"
+                                         "    class B\n"
+                                         "    note for A \"about<br/>#60;both#62;\"\n"
+                                         "    note for B \"about<br/>#60;both#62;\"\n"
+                                         "    note \"free\"\n"));
 }

@@ -30,6 +30,10 @@ public:
     void setAttributesList(const QList<QString>& p_Attributes);
     const QList<QString>& getAttributesList();
 
+    // Displayed even if the content is hidden
+    void setStereotype(const QString& p_Stereotype);
+    const QString& getStereotype() const;
+
     bool isContentToHide() const;
     void setContentToHide(bool p_isContentToHide);
 

@@ -1,10 +1,10 @@
 #ifndef GENERALIZATIONGRAPHICSITEM_H
 #define GENERALIZATIONGRAPHICSITEM_H
 
-#include <GraphicsItems/I_ArrowGraphicsItem.h>
+#include <GraphicsItems/I_RelationGraphicsItem.h>
 
 class GeneralizationGraphicsItem:
-        public I_ArrowGraphicsItem
+        public I_RelationGraphicsItem
 {
 public:
     GeneralizationGraphicsItem(

@@ -1,14 +1,22 @@
 memoto_add_tests(GraphicsItems
     WITH_PRODUCT
         TestAggregationGraphicsItem
+        TestAssociationGraphicsItem
         TestChoiceGraphicsItem
         TestClassGraphicsItem
         TestCompositionGraphicsItem
         TestEntryStateGraphicsItem
         TestExternalClassGraphicsItem
+        TestFinalStateGraphicsItem
+        TestForkGraphicsItem
         TestGeneralizationGraphicsItem
         TestImplementationGraphicsItem
         TestInitialStateGraphicsItem
+        TestJoinGraphicsItem
+        TestNamespaceGraphicsItem
+        TestNoteGraphicsItem
+        TestNoteLinkGraphicsItem
+        TestRegionGraphicsItem
         TestStateGraphicsItem
         TestTransitionGraphicsItem
 )

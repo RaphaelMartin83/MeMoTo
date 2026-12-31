@@ -1,9 +1,12 @@
 #include <TestStateMermaidExporter.h>
 
 #include <Mermaid/StateMermaidExporter.h>
+#include <Mermaid/MermaidData.h>
 #include <Model/ChoiceModel.h>
 #include <Model/EntryStateModel.h>
 #include <Model/ItemTypes.h>
+#include <Model/NoteModel.h>
+#include <Model/RectangleModel.h>
 #include <Model/StateModel.h>
 #include <Model/TransitionModel.h>
 
@@ -197,4 +200,134 @@ void TestStateMermaidExporter::unknownEnds()
     addTransition(l_Model, QUuid::createUuid(), l_On->m_ID);
 
     QCOMPARE(toMermaid(l_Model), QString("stateDiagram-v2\n    state \"On\" as On\n"));
+}
+
+template <class MODEL> static std::shared_ptr<MODEL> addItem(DiagramModel& p_rModel, const QString& p_Type)
+{
+    std::shared_ptr<MODEL> l_Ret = std::make_shared<MODEL>();
+    p_rModel.add(p_Type, l_Ret);
+    return l_Ret;
+}
+
+void TestStateMermaidExporter::texts()
+{
+    DiagramModel l_Model;
+    std::shared_ptr<StateModel> l_Idle = addState(l_Model, "Idle");
+    l_Idle->m_Description << "waits: a lot" << "" << "again";
+    // Could be taken for the name
+    std::shared_ptr<StateModel> l_Kept = addState(l_Model, "Running");
+    l_Kept->m_Stereotype = "busy";
+    l_Kept->m_Mermaid.insert(MermaidItemData::IDENTIFIER, "R");
+    addState(l_Model, "Slow")->m_Stereotype = "busy";
+
+    QCOMPARE(toMermaid(l_Model), QString("stateDiagram-v2\n"
+                                         "    state \"Idle\" as Idle\n"
+                                         "    Idle : waits#58; a lot\n"
+                                         "    Idle : again\n"
+                                         "    state \"#60;#60;busy#62;#62;<br/>Running\" as R\n"
+                                         "    state \"busy<br/>Slow\" as Slow\n"));
+}
+
+void TestStateMermaidExporter::finalState_data()
+{
+    QTest::addColumn<QString>("situation");
+    QTest::newRow("target") << "target";
+    QTest::newRow("alone") << "alone";
+    QTest::newRow("origin") << "origin";
+    QTest::newRow("from another container") << "container";
+    QTest::newRow("note") << "note";
+}
+void TestStateMermaidExporter::finalState()
+{
+    QFETCH(QString, situation);
+    DiagramModel l_Model;
+    std::shared_ptr<StateModel> l_On = addState(l_Model, "On");
+    std::shared_ptr<StateModel> l_Slow = addState(l_On->m_Contained, "Slow");
+    const QUuid l_Final = addItem<CircleStateModel>(l_On->m_Contained, ItemTypes::FINAL_STATE)->m_ID;
+    if( "alone" != situation )
+    {
+        addTransition(l_Model, ("container" == situation) ? l_On->m_ID : l_Slow->m_ID, l_Final);
+    }
+    if( "origin" == situation )
+    {
+        addTransition(l_Model, l_Final, l_Slow->m_ID);
+    }
+    if( "note" == situation )
+    {
+        std::shared_ptr<ConnectorModel> l_Link = addItem<ConnectorModel>(l_Model, ItemTypes::NOTE_LINK);
+        l_Link->m_From.m_ItemID = addItem<NoteModel>(l_Model, ItemTypes::NOTE)->m_ID;
+        l_Link->m_To.m_ItemID = l_Final;
+    }
+
+    const QString l_Mermaid = toMermaid(l_Model);
+    QCOMPARE(l_Mermaid.contains("        Slow --> [*]\n"), "target" == situation);
+    QCOMPARE(l_Mermaid.contains("        state \"Final\" as Final\n"), "target" != situation);
+}
+
+void TestStateMermaidExporter::forksAndJoins()
+{
+    DiagramModel l_Model;
+    const QUuid l_Fork = addItem<RectangleModel>(l_Model, ItemTypes::FORK)->m_ID;
+    const QUuid l_Join = addItem<RectangleModel>(l_Model, ItemTypes::JOIN)->m_ID;
+    addItem<RectangleModel>(l_Model, ItemTypes::FORK);
+    addTransition(l_Model, l_Fork, l_Join);
+    QCOMPARE(toMermaid(l_Model), QString("stateDiagram-v2\n"
+                                         "    state Fork_1 <<fork>>\n"
+                                         "    state Fork_1_2 <<fork>>\n"
+                                         "    state Join_1 <<join>>\n"
+                                         "    Fork_1 --> Join_1\n"));
+}
+
+void TestStateMermaidExporter::regions()
+{
+    DiagramModel l_Model;
+    std::shared_ptr<StateModel> l_On = addState(l_Model, "On");
+    l_On->m_Mermaid.insert(MermaidItemData::DIRECTION, "direction LR");
+    addState(l_On->m_Contained, "Direct");
+    std::shared_ptr<BoxModel> l_First = addItem<BoxModel>(l_On->m_Contained, ItemTypes::REGION);
+    addTransition(l_Model, addInitial(l_First->m_Contained), addState(l_First->m_Contained, "A")->m_ID);
+    addItem<BoxModel>(l_On->m_Contained, ItemTypes::REGION);
+    std::shared_ptr<BoxModel> l_Last = addItem<BoxModel>(l_On->m_Contained, ItemTypes::REGION);
+    addTransition(l_Model, addInitial(l_Last->m_Contained), addState(l_Last->m_Contained, "B")->m_ID);
+    // The diagram can't have any
+    addState(addItem<BoxModel>(l_Model, ItemTypes::REGION)->m_Contained, "C");
+    addState(addItem<BoxModel>(l_Model, ItemTypes::REGION)->m_Contained, "D");
+
+    QCOMPARE(toMermaid(l_Model), QString("stateDiagram-v2\n"
+                                         "    state \"On\" as On {\n"
+                                         "        direction LR\n"
+                                         "        state \"Direct\" as Direct\n"
+                                         "        --\n"
+                                         "        state \"A\" as A\n"
+                                         "        [*] --> A\n"
+                                         "        --\n"
+                                         "        state \"B\" as B\n"
+                                         "        [*] --> B\n"
+                                         "    }\n"
+                                         "    state \"C\" as C\n"
+                                         "    state \"D\" as D\n"));
+}
+
+void TestStateMermaidExporter::notes()
+{
+    DiagramModel l_Model;
+    std::shared_ptr<StateModel> l_On = addState(l_Model, "On");
+    std::shared_ptr<StateModel> l_Slow = addState(l_On->m_Contained, "Slow");
+    std::shared_ptr<NoteModel> l_Note = addItem<NoteModel>(l_Model, ItemTypes::NOTE);
+    l_Note->m_Text = "one\n\n<two>";
+    l_Note->m_Mermaid.insert(MermaidItemData::SIDE, "left");
+    std::shared_ptr<ConnectorModel> l_Link = addItem<ConnectorModel>(l_Model, ItemTypes::NOTE_LINK);
+    l_Link->m_From.m_ItemID = l_Note->m_ID;
+    l_Link->m_To.m_ItemID = l_Slow->m_ID;
+    addItem<NoteModel>(l_On->m_Contained, ItemTypes::NOTE)->m_Text = "free";
+
+    QCOMPARE(toMermaid(l_Model), QString("stateDiagram-v2\n"
+                                         "    state \"On\" as On {\n"
+                                         "        state \"Slow\" as Slow\n"
+                                         "        note \"free\" as FreeNote_1\n"
+                                         "        note left of Slow\n"
+                                         "            one\n"
+                                         "            #60;two#62;\n"
+                                         "        end note\n"
+                                         "    }\n"));
 }

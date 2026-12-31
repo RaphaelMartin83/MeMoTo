@@ -26,3 +26,21 @@ void TestOwnershipModel::json()
     l_Model.fromJson(l_Json);
     QCOMPARE(l_Model.toJson(), l_Json);
 }
+
+void TestOwnershipModel::text()
+{
+    OwnershipModel l_Model;
+    l_Model.m_AttributeNames << "m_First" << "m_Second";
+    QCOMPARE(l_Model.getText(), QString("m_First, m_Second"));
+    // There may be a lot of them
+    QCOMPARE(l_Model.getDisplayedText(), QString("m_First, ..."));
+
+    l_Model.setText("m_Third, m_Fourth");
+    QCOMPARE(l_Model.m_AttributeNames, QList<QString>() << "m_Third" << "m_Fourth");
+    l_Model.setText("m_Third");
+    QCOMPARE(l_Model.getDisplayedText(), QString("m_Third"));
+    l_Model.setText("");
+    QCOMPARE(l_Model.getDisplayedText(), QString());
+    // Not written twice
+    QVERIFY(!l_Model.toJson().contains("Text"));
+}

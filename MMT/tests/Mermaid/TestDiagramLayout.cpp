@@ -8,6 +8,8 @@
 #include <Model/ClassModel.h>
 #include <Model/GeneralizationModel.h>
 #include <Model/ItemTypes.h>
+#include <Model/NoteModel.h>
+#include <Model/RectangleModel.h>
 #include <Model/StateModel.h>
 #include <Model/TransitionModel.h>
 
@@ -47,6 +49,10 @@ static QRect getArea(const ItemModel& p_Item)
     {
         l_Size = QSize(l_Circle->m_Diameter, l_Circle->m_Diameter);
     }
+    else if( const RectangleModel* l_Rectangle = dynamic_cast<const RectangleModel*>(&p_Item) )
+    {
+        l_Size = QSize(l_Rectangle->m_Width, l_Rectangle->m_Height);
+    }
     return QRect(p_Item.m_Position - QPoint(l_Size.width() / 2, l_Size.height() / 2), l_Size);
 }
 
@@ -54,7 +60,8 @@ static QRect getArea(const ItemModel& p_Item)
 static QPoint getPoint(const ConnectorModel::End& p_End, const ItemModel& p_Item)
 {
     const QRect l_Area = getArea(p_Item);
-    const bool l_isBox = (nullptr != dynamic_cast<const BoxModel*>(&p_Item));
+    // Those with a handle every 5 pixels
+    const bool l_isBox = (nullptr != dynamic_cast<const BoxModel*>(&p_Item)) || (nullptr != dynamic_cast<const RectangleModel*>(&p_Item));
     const bool l_isHorizontal = (eConnectionDirection_Top == p_End.m_Direction) || (eConnectionDirection_Bottom == p_End.m_Direction);
     const int l_length = l_isHorizontal ? l_Area.width() : l_Area.height();
     const int l_distance = l_isBox ? (5 * (p_End.m_HandleNumber + 1)) : (l_length / 2);
@@ -132,6 +139,25 @@ static QString checkItems(const DiagramModel& p_Model, const QRect& p_Container,
     }
     return "";
 }
+// As Connector does it for the paths which are not forced
+static QList<QPoint> getCorners(const ConnectorModel& p_Connector, const QPoint& p_From, const QPoint& p_To)
+{
+    if( p_Connector.m_isPathForced )
+    {
+        return p_Connector.m_ForcedPath;
+    }
+    const auto isVertical = [](const ConnectorModel::End& p_End)
+    {
+        return (eConnectionDirection_Top == p_End.m_Direction) || (eConnectionDirection_Bottom == p_End.m_Direction);
+    };
+    const QPoint l_Middle = (p_From + p_To) / 2;
+    if( isVertical(p_Connector.m_From) != isVertical(p_Connector.m_To) )
+    {
+        return {isVertical(p_Connector.m_From) ? QPoint(p_From.x(), p_To.y()) : QPoint(p_To.x(), p_From.y())};
+    }
+    return isVertical(p_Connector.m_From) ? QList<QPoint>{QPoint(p_From.x(), l_Middle.y()), QPoint(p_To.x(), l_Middle.y())} :
+                                            QList<QPoint>{QPoint(l_Middle.x(), p_From.y()), QPoint(l_Middle.x(), p_To.y())};
+}
 // Returns what is wrong with the diagram
 static QString check(const DiagramModel& p_Model)
 {
@@ -164,12 +190,12 @@ static QString check(const DiagramModel& p_Model)
             {
                 return "path forced without points, or the opposite";
             }
-            if( !l_Connector->m_isPathForced )
+            if( l_Connector->m_From.m_ItemID == l_Connector->m_To.m_ItemID )
             {
                 continue;
             }
 
-            const QList<QPoint> l_Path = QList<QPoint>() << l_From << l_Connector->m_ForcedPath << l_To;
+            const QList<QPoint> l_Path = QList<QPoint>() << l_From << getCorners(*l_Connector, l_From, l_To) << l_To;
             for( int i_point = 1; i_point < l_Path.count(); i_point++ )
             {
                 const QPoint l_First = l_Path[i_point - 1];
@@ -182,9 +208,12 @@ static QString check(const DiagramModel& p_Model)
                                            QPoint(qMax(l_First.x(), l_Second.x()), qMax(l_First.y(), l_Second.y())));
                 for( const ItemModel* i_crossed: l_Items )
                 {
-                    // A container may be crossed by what is inside
-                    const ContainerModel* l_Container = dynamic_cast<const ContainerModel*>(i_crossed);
-                    const bool l_isContainer = (nullptr != l_Container) && !l_Container->m_Contained.isEmpty();
+                    // A container is only crossed to go to what is inside
+                    const auto isContaining = [i_crossed](const ItemModel& p_End)
+                    {
+                        return (i_crossed != &p_End) && getArea(*i_crossed).contains(getArea(p_End));
+                    };
+                    const bool l_isContainer = isContaining(l_FromItem) || isContaining(l_ToItem);
                     if( !l_isContainer && getArea(*i_crossed).adjusted(1, 1, -1, -1).intersects(l_Line) )
                     {
                         return "path through an item";
@@ -355,6 +384,31 @@ void TestDiagramLayout::contained()
     QVERIFY(getArea(*l_Fast).contains(getArea(*l_Deep)));
 }
 
+void TestDiagramLayout::outOfContainers()
+{
+    // As in doc/examples/order.mmd: the ones which go in and out would cross what is next to the border
+    DiagramModel l_Model;
+    const std::shared_ptr<StateModel> l_Checkout = addState(l_Model);
+    const std::shared_ptr<StateModel> l_Payment = addState(l_Checkout->m_Contained);
+    const std::shared_ptr<StateModel> l_Authorizing = addState(l_Checkout->m_Contained);
+    const std::shared_ptr<ChoiceModel> l_Choice = std::make_shared<ChoiceModel>();
+    l_Model.add(ItemTypes::CHOICE, l_Choice);
+    const std::shared_ptr<StateModel> l_Cancelled = addState(l_Model);
+    addTransition(l_Model, l_Payment, l_Authorizing);
+    const std::shared_ptr<TransitionModel> l_Answered = addTransition(l_Model, l_Authorizing, l_Choice);
+    const std::shared_ptr<TransitionModel> l_Refused = addTransition(l_Model, l_Choice, l_Payment);
+    const std::shared_ptr<TransitionModel> l_Cancel = addTransition(l_Model, l_Payment, l_Cancelled);
+    addTransition(l_Model, l_Choice, l_Cancelled);
+
+    QCOMPARE(arrange(l_Model), QString());
+    // Nothing in the way of this one
+    QVERIFY(!l_Answered->m_isPathForced);
+    QVERIFY(l_Refused->m_isPathForced);
+    QVERIFY(l_Cancel->m_isPathForced);
+    // Each one has its own place on the choice
+    QVERIFY(l_Refused->m_From.m_Direction != l_Answered->m_To.m_Direction);
+}
+
 void TestDiagramLayout::unknownEnds()
 {
     DiagramModel l_Model;
@@ -367,6 +421,42 @@ void TestDiagramLayout::unknownEnds()
     DiagramLayout().arrange(l_Model);
     QCOMPARE(getArea(*l_State).topLeft(), QPoint(0, 0));
     QVERIFY(!l_Transition->m_isPathForced);
+}
+
+void TestDiagramLayout::otherItems()
+{
+    DiagramModel l_Model;
+    const std::shared_ptr<RectangleModel> l_Fork = std::make_shared<RectangleModel>();
+    l_Model.add(ItemTypes::FORK, l_Fork);
+    const std::shared_ptr<CircleStateModel> l_Final = std::make_shared<CircleStateModel>();
+    l_Model.add(ItemTypes::FINAL_STATE, l_Final);
+    const std::shared_ptr<NoteModel> l_Short = std::make_shared<NoteModel>();
+    l_Short->m_Text = "text";
+    l_Model.add(ItemTypes::NOTE, l_Short);
+    const std::shared_ptr<NoteModel> l_Long = std::make_shared<NoteModel>();
+    l_Long->m_Text = QString("a long line of a note\n").repeated(10);
+    l_Model.add(ItemTypes::NOTE, l_Long);
+    const std::shared_ptr<StateModel> l_On = addState(l_Model);
+    QList<std::shared_ptr<BoxModel>> l_Regions;
+    for( int i_region = 0; i_region < 2; i_region++ )
+    {
+        l_Regions.append(std::make_shared<BoxModel>());
+        l_On->m_Contained.add(ItemTypes::REGION, l_Regions.last());
+        addState(l_Regions.last()->m_Contained);
+    }
+    addTransition(l_Model, l_Fork, l_On);
+    addTransition(l_Model, l_On, l_Final);
+
+    QCOMPARE(arrange(l_Model), QString());
+    QCOMPARE(getArea(*l_Fork).size(), QSize(160, 40));
+    QCOMPARE(getArea(*l_Final).size(), QSize(80, 80));
+    QCOMPARE(getArea(*l_Short).size(), QSize(160, 80));
+    // Enough room for the text
+    QVERIFY(l_Long->m_Height > 160);
+    for( const std::shared_ptr<BoxModel>& i_region: l_Regions )
+    {
+        QVERIFY(getArea(*l_On).contains(getArea(*i_region)));
+    }
 }
 
 void TestDiagramLayout::anyDiagram_data()
@@ -382,30 +472,53 @@ void TestDiagramLayout::anyDiagram()
 {
     QFETCH(int, seed);
     QRandomGenerator l_Random(seed);
+    // Half of them only have states and choices
+    const int l_kinds = (0 == seed % 2) ? 4 : 9;
     DiagramModel l_Model;
     QList<DiagramModel::Item> l_Items;
-    QList<std::shared_ptr<StateModel>> l_States;
+    QList<std::shared_ptr<ContainerModel>> l_Containers;
     const int l_count = 2 + l_Random.bounded(12);
     for( int i_item = 0; i_item < l_count; i_item++ )
     {
-        const bool l_isContained = !l_States.isEmpty() && (0 == l_Random.bounded(4));
-        DiagramModel& l_rModel = l_isContained ? l_States[l_Random.bounded(int(l_States.count()))]->m_Contained : l_Model;
-        if( 0 == l_Random.bounded(4) )
+        const bool l_isContained = !l_Containers.isEmpty() && (0 == l_Random.bounded(4));
+        DiagramModel& l_rModel = l_isContained ? l_Containers[l_Random.bounded(int(l_Containers.count()))]->m_Contained : l_Model;
+        const int l_kind = l_Random.bounded(l_kinds);
+        if( 0 == l_kind )
         {
             const std::shared_ptr<ChoiceModel> l_Choice = std::make_shared<ChoiceModel>();
             l_rModel.add(ItemTypes::CHOICE, l_Choice);
             l_Items.append(l_Choice);
         }
+        else if( l_kind < 6 )
+        {
+            l_Containers.append(addState(l_rModel, QString(l_Random.bounded(40), 'n')));
+            l_Items.append(l_Containers.last());
+        }
         else
         {
-            l_States.append(addState(l_rModel, QString(l_Random.bounded(40), 'n')));
-            l_Items.append(l_States.last());
+            const QString l_Type = (6 == l_kind) ? ItemTypes::FORK : (7 == l_kind) ? ItemTypes::NOTE : ItemTypes::REGION;
+            const DiagramModel::Item l_Item = DiagramModel::createItem(l_Type);
+            l_rModel.add(l_Type, l_Item);
+            // Nothing can be connected to a region
+            const std::shared_ptr<ContainerModel> l_Region = std::dynamic_pointer_cast<ContainerModel>(l_Item);
+            if( nullptr != l_Region )
+            {
+                l_Containers.append(l_Region);
+            }
+            else
+            {
+                l_Items.append(l_Item);
+            }
         }
     }
     const int l_transitions = l_Random.bounded(2 * l_count);
     for( int i_transition = 0; i_transition < l_transitions; i_transition++ )
     {
-        addTransition(l_Model, l_Items[l_Random.bounded(l_count)], l_Items[l_Random.bounded(l_count)]);
+        const int l_items = int(l_Items.count());
+        if( 0 != l_items )
+        {
+            addTransition(l_Model, l_Items[l_Random.bounded(l_items)], l_Items[l_Random.bounded(l_items)]);
+        }
     }
 
     QCOMPARE(arrange(l_Model), QString());

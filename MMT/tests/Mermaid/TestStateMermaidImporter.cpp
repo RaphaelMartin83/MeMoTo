@@ -4,6 +4,7 @@
 #include <Mermaid/StateMermaidImporter.h>
 #include <Model/ChoiceModel.h>
 #include <Model/ItemTypes.h>
+#include <Model/NoteModel.h>
 #include <Model/StateModel.h>
 #include <Model/TransitionModel.h>
 
@@ -26,6 +27,24 @@ struct Imported
         for( const DiagramModel::Item& i_item: p_Model.getItems(ItemTypes::CHOICE) )
         {
             m_Names.insert(i_item->m_ID, p_Container + "<" + dynamic_cast<const ChoiceModel&>(*i_item).m_Name + ">");
+        }
+        const QList<QPair<QString, QString>> l_Types{{ItemTypes::FINAL_STATE, "final"}, {ItemTypes::FORK, "fork"}, {ItemTypes::JOIN, "join"}};
+        for( const QPair<QString, QString>& i_type: l_Types )
+        {
+            for( const DiagramModel::Item& i_item: p_Model.getItems(i_type.first) )
+            {
+                m_Names.insert(i_item->m_ID, p_Container + i_type.second);
+            }
+        }
+        for( const DiagramModel::Item& i_item: p_Model.getItems(ItemTypes::NOTE) )
+        {
+            m_Names.insert(i_item->m_ID, p_Container + "note " + dynamic_cast<const NoteModel&>(*i_item).m_Text);
+        }
+        unsigned int l_region = 0U;
+        for( const DiagramModel::Item& i_item: p_Model.getItems(ItemTypes::REGION) )
+        {
+            l_region++;
+            this->readItems(dynamic_cast<const ContainerModel&>(*i_item).m_Contained, p_Container + QString::number(l_region) + "/");
         }
         for( const DiagramModel::Item& i_item: p_Model.getItems(ItemTypes::STATE) )
         {
@@ -81,11 +100,20 @@ void TestStateMermaidImporter::items_data()
     QTest::newRow("choice") << "state C <<choice>>" << QStringList("<C>");
     QTest::newRow("choice, brackets") << "state C [[choice]]" << QStringList("<C>");
     QTest::newRow("initial") << "[*] --> A" << (QStringList() << "A" << "initial");
+    QTest::newRow("ends with a class") << "[*]:::red --> A\nA --> [*]:::red" << (QStringList() << "A" << "final" << "initial");
     QTest::newRow("only one initial") << "[*] --> A\n[*] --> B" << (QStringList() << "A" << "B" << "initial");
     QTest::newRow("block") << "state A {\n[*] --> B\nstate C {\nD\n}\n}\nE"
                            << (QStringList() << "A" << "A/B" << "A/C" << "A/C/D" << "A/initial" << "E");
     QTest::newRow("known before the block") << "B --> A\nstate A {\nC --> B\n}" << (QStringList() << "A" << "A/B" << "A/C");
     QTest::newRow("container named into itself") << "state A {\nB --> A\n}" << (QStringList() << "A" << "A/B");
+    QTest::newRow("final") << "A --> [*]\nB --> [*]" << (QStringList() << "A" << "B" << "final");
+    QTest::newRow("fork and join") << "state F <<fork>>\nstate J [[join]]" << (QStringList() << "fork" << "join");
+    QTest::newRow("regions") << "state A {\n[*] --> B\n--\n[*] --> C\nC --> [*]\n--\nD\n}\nE"
+                             << (QStringList() << "A" << "A/1/B" << "A/1/initial" << "A/2/C" << "A/2/final" << "A/2/initial" << "A/3/D" << "E");
+    QTest::newRow("regions on two blocks") << "state A {\nB\n--\nC\n}\nstate A {\nD\n}" << (QStringList() << "A" << "A/1/B" << "A/2/C" << "A/2/D");
+    QTest::newRow("only one region") << "state A {\n--\n[*] --> B\n--\n}" << (QStringList() << "A" << "A/B" << "A/initial");
+    QTest::newRow("regions into a region") << "state A {\nB\n--\nstate C {\nD\n--\nE\n}\n}"
+                                           << (QStringList() << "A" << "A/1/B" << "A/2/C" << "A/2/C/1/D" << "A/2/C/2/E");
     QTest::newRow("block without end") << "state A {\nB" << (QStringList() << "A" << "A/B");
 }
 void TestStateMermaidImporter::items()
@@ -109,7 +137,8 @@ void TestStateMermaidImporter::description_data()
                                 << "Running" << "<<busy>>" << "start()" << "stop()";
     QTest::newRow("only entry") << "state \"Running<br/>-#62; start()\" as Running" << "Running" << "" << "start()" << "";
     QTest::newRow("stereotype without brackets") << "state \"busy<br/>Running fast\" as Running_fast" << "Running fast" << "busy" << "" << "";
-    QTest::newRow("several lines") << "A : first\nA : second" << "first second" << "" << "" << "";
+    QTest::newRow("several lines") << "A : first\nA : second" << "first" << "" << "" << "";
+    QTest::newRow("no stereotype in a description") << "A : busy\nA : A" << "busy" << "" << "" << "";
     QTest::newRow("only an arrow") << "state \"-#62; go\" as A" << "-> go" << "" << "" << "";
 }
 void TestStateMermaidImporter::description()
@@ -164,10 +193,6 @@ void TestStateMermaidImporter::remarks_data()
     QTest::addColumn<QString>("line");
     QTest::addColumn<QString>("remark");
     QTest::addColumn<QStringList>("names");
-    QTest::newRow("final") << "A --> [*]" << "has a final state, which is imported as a state" << (QStringList() << "A" << "Final");
-    QTest::newRow("fork") << "state F <<fork>>" << "imported as a state" << QStringList("F");
-    QTest::newRow("direction") << "direction LR" << "ignored" << QStringList();
-    QTest::newRow("note") << "note left of A : text" << "ignored" << QStringList();
     QTest::newRow("concurrency") << "--" << "ignored" << QStringList();
     QTest::newRow("end without block") << "}" << "ignored" << QStringList();
 }
@@ -181,17 +206,46 @@ void TestStateMermaidImporter::remarks()
     QCOMPARE(l_Imported.names(), names);
 }
 
-void TestStateMermaidImporter::fork()
+void TestStateMermaidImporter::severalLines()
 {
-    const Imported l_Imported("state F <<fork>>");
-    QCOMPARE(l_Imported.m_States[0]->m_Stereotype, QString("<<fork>>"));
+    const Imported l_Imported("A : first\nA : second#58; b\nA : third\nstate \"Name\" as B\nB : first\nstate \"One<br/>Two\" as C");
+    QStringList l_Texts;
+    for( const std::shared_ptr<StateModel>& i_state: l_Imported.m_States )
+    {
+        l_Texts.append(i_state->m_Name + "|" + i_state->m_Description.join("|"));
+    }
+    QCOMPARE(l_Texts, QStringList() << "first|second: b|third" << "Name|first" << "One|Two");
 }
 
-void TestStateMermaidImporter::noteOnSeveralLines()
+void TestStateMermaidImporter::notes_data()
 {
-    const Imported l_Imported("note right of A\nB --> C\nend note\nA");
-    QCOMPARE(l_Imported.names(), QStringList("A"));
-    QCOMPARE(l_Imported.m_Remarks, QStringList("Line 2 ignored: note right of A"));
+    QTest::addColumn<QString>("lines");
+    QTest::addColumn<QStringList>("names");
+    QTest::addColumn<QString>("target");
+    QTest::newRow("one line") << "note right of A : text" << (QStringList() << "A" << "note text") << "A";
+    QTest::newRow("several lines") << "note left of A\nB --> C\nend\nend note" << (QStringList() << "A" << "note B --> C\nend") << "A";
+    QTest::newRow("next to its state") << "state A {\nB\n}\nnote right of B : text" << (QStringList() << "A" << "A/B" << "A/note text") << "A/B";
+    QTest::newRow("into a region") << "state A {\nB\n--\nC\nnote right of C : text\n}"
+                                   << (QStringList() << "A" << "A/1/B" << "A/2/C" << "A/2/note text") << "A/2/C";
+    QTest::newRow("free") << "state A {\nnote \"text\" as N\nB\n}" << (QStringList() << "A" << "A/B" << "A/note text") << "";
+    QTest::newRow("free, into a region") << "state A {\nnote \"text\" as N\nB\n--\nC\n}"
+                                         << (QStringList() << "A" << "A/1/B" << "A/1/note text" << "A/2/C") << "";
+}
+void TestStateMermaidImporter::notes()
+{
+    QFETCH(QString, lines);
+    QFETCH(QStringList, names);
+    QFETCH(QString, target);
+    const Imported l_Imported(lines);
+    QCOMPARE(l_Imported.m_Remarks, QStringList());
+    QCOMPARE(l_Imported.names(), names);
+
+    const QList<DiagramModel::Item> l_Links = l_Imported.m_Model.getItems(ItemTypes::NOTE_LINK);
+    QCOMPARE(int(l_Links.count()), target.isEmpty() ? 0 : 1);
+    if( !target.isEmpty() )
+    {
+        QCOMPARE(l_Imported.m_Names.value(dynamic_cast<const ConnectorModel&>(*l_Links[0]).m_To.m_ItemID), target);
+    }
 }
 
 void TestStateMermaidImporter::colors()
@@ -219,4 +273,57 @@ void TestStateMermaidImporter::roundTrip()
     QVERIFY(StateMermaidImporter().fromMermaid(l_Exported, l_Model, l_Remarks));
     QCOMPARE(l_Remarks, QStringList());
     QCOMPARE(StateMermaidExporter().toMermaid(l_Model), l_Exported);
+}
+
+void TestStateMermaidImporter::nothingIsLost()
+{
+    // Exported exactly as it was written
+    const QString l_Mermaid("---\ntitle: My title\n---\n"
+                            "stateDiagram-v2\n"
+                            "    direction LR\n"
+                            "    hide empty description\n"
+                            "    %% about Idle\n"
+                            "    state \"waits\" as Idle\n"
+                            "    Idle : second#58; line\n"
+                            "    Idle : third line\n"
+                            "    state \"Active\" as Active {\n"
+                            "        direction TB\n"
+                            "        state \"N1\" as N1\n"
+                            "        [*] --> N1\n"
+                            "        N1 --> [*]\n"
+                            "        --\n"
+                            "        state \"M1\" as M1\n"
+                            "        state \"M2\" as M2\n"
+                            "        M1 --> M2 : go [ready] / run()\n"
+                            "        note left of M1\n"
+                            "            inside#59;\n"
+                            "            twice\n"
+                            "        end note\n"
+                            "    }\n"
+                            "    state c <<choice>>\n"
+                            "    state f <<fork>>\n"
+                            "    state j <<join>>\n"
+                            "    %% beginning\n"
+                            "    [*] --> Idle\n"
+                            "    Idle --> f\n"
+                            "    f --> Active\n"
+                            "    f --> j\n"
+                            "    j --> c\n"
+                            "    c --> [*] : [yes]\n"
+                            "    note right of Idle\n"
+                            "        A note\n"
+                            "    end note\n"
+                            "    note \"floating\" as Mine\n"
+                            "    classDef bad fill:#f00,color:white\n"
+                            "    class Idle,j bad\n"
+                            "    style Active stroke:#333\n"
+                            "    click Idle \"https://example.com\" \"tip\"\n");
+    DiagramModel l_Model;
+    QStringList l_Remarks;
+    QVERIFY(StateMermaidImporter().fromMermaid(l_Mermaid, l_Model, l_Remarks));
+    QCOMPARE(l_Remarks, QStringList());
+    // Also once it has been saved
+    DiagramModel l_Saved;
+    l_Saved.fromJson(l_Model.toJson());
+    QCOMPARE(StateMermaidExporter().toMermaid(l_Saved).split('\n'), l_Mermaid.split('\n'));
 }

@@ -1,8 +1,13 @@
+#include <Model/AssociationModel.h>
 #include <Model/ClassModel.h>
 #include <Model/ItemTypes.h>
-#include <Model/OwnershipModel.h>
+#include <Model/NoteModel.h>
 
 #include "ClassMermaidImporter.h"
+#include "MermaidData.h"
+#include "MermaidIdentifier.h"
+#include "MermaidMember.h"
+#include "MermaidRelation.h"
 
 static const char* s_Identifier = "((?:`[^`]+`|\\w+(?:[-.]\\w+)*)(?:~[^\\s~][^~]*~(?:[^\\s~]*~)*)?)";
 static const char* s_CssClass = "(?::::([\\w-]+))?";
@@ -24,12 +29,15 @@ void ClassMermaidImporter::clear()
     m_Containers.clear();
     m_Relations.clear();
     m_OpenedClass.clear();
-    m_openedNamespaces = 0U;
+    m_Notes.clear();
+    m_NamespacePaths.clear();
+    m_Namespaces.clear();
+    m_ClassNamespaces.clear();
+    m_OpenedNamespaces.clear();
 }
 
 bool ClassMermaidImporter::readLine(const QString& p_Line)
 {
-    static const QRegularExpression s_Namespace = expression("namespace\\s+.*\\{");
     static const QRegularExpression s_Member = expression(QString(s_Identifier) + "\\s*:(?!::)\\s*(.+)");
     // These ones begin like a member
     static const QRegularExpression s_NotMember = expression("(note|click|link|callback|direction|style|classDef|cssClass|"
@@ -47,19 +55,13 @@ bool ClassMermaidImporter::readLine(const QString& p_Line)
         }
         return true;
     }
-    if( s_Namespace.match(p_Line).hasMatch() )
+    if( ("}" == p_Line) && !m_OpenedNamespaces.isEmpty() )
     {
-        // The classes are kept, but there is nothing to put them into
-        m_openedNamespaces++;
-        this->addRemark("ignored");
+        m_OpenedNamespaces.removeLast();
         return true;
     }
-    if( ("}" == p_Line) && (0U != m_openedNamespaces) )
-    {
-        m_openedNamespaces--;
-        return true;
-    }
-    if( this->readClass(p_Line) || this->readRelation(p_Line) )
+    if( this->readNamespace(p_Line) || this->readNote(p_Line) || this->readStereotype(p_Line) ||
+        this->readClass(p_Line) || this->readRelation(p_Line) )
     {
         return true;
     }
@@ -72,6 +74,82 @@ bool ClassMermaidImporter::readLine(const QString& p_Line)
     }
 
     return false;
+}
+
+bool ClassMermaidImporter::readNamespace(const QString& p_Line)
+{
+    static const QRegularExpression s_Namespace = expression("namespace\\s+(?:`([^`]+)`|(\\w[\\w.-]*))\\s*(?:\\[\"([^\"]*)\"\\])?\\s*\\{");
+
+    const QRegularExpressionMatch l_Match = s_Namespace.match(p_Line);
+    if( !l_Match.hasMatch() )
+    {
+        return false;
+    }
+
+    QString l_Path = m_OpenedNamespaces.isEmpty() ? "" : m_OpenedNamespaces.last();
+    for( const QString& i_name: (l_Match.captured(1) + l_Match.captured(2)).split('.', Qt::SkipEmptyParts) )
+    {
+        l_Path += (l_Path.isEmpty() ? "" : ".") + i_name;
+        if( !m_Namespaces.contains(l_Path) )
+        {
+            const std::shared_ptr<BoxModel> l_Namespace = std::make_shared<BoxModel>();
+            l_Namespace->m_Name = i_name;
+            m_Namespaces.insert(l_Path, l_Namespace);
+            m_NamespacePaths.append(l_Path);
+        }
+    }
+
+    BoxModel& l_rNamespace = *m_Namespaces[l_Path];
+    const QString l_Label = I_MermaidImporter::unescape(l_Match.captured(3)).simplified();
+    if( !l_Label.isEmpty() )
+    {
+        l_rNamespace.m_Name = l_Label;
+    }
+    this->takeComments("namespace " + l_Path);
+    m_OpenedNamespaces.append(l_Path);
+
+    return true;
+}
+
+bool ClassMermaidImporter::readNote(const QString& p_Line)
+{
+    static const QRegularExpression s_Note = expression("note\\s+(?:for\\s+" + QString(s_Identifier) + "\\s+)?\"([^\"]*)\"");
+
+    const QRegularExpressionMatch l_Match = s_Note.match(p_Line);
+    if( !l_Match.hasMatch() )
+    {
+        return false;
+    }
+
+    Note l_Note;
+    l_Note.m_Text = l_Match.captured(2);
+    l_Note.m_Target = l_Match.captured(1).isEmpty() ? "" : this->readIdentifier(l_Match.captured(1));
+    this->takeComments("note " + QString::number(m_Notes.count()));
+    m_Notes.append(l_Note);
+
+    return true;
+}
+
+bool ClassMermaidImporter::readStereotype(const QString& p_Line)
+{
+    static const QRegularExpression s_Stereotype = expression("(<<.*>>)\\s*" + QString(s_Identifier));
+
+    const QRegularExpressionMatch l_Match = s_Stereotype.match(p_Line);
+    if( l_Match.hasMatch() )
+    {
+        const QString l_Class = this->readIdentifier(l_Match.captured(2));
+        this->takeComments(l_Class);
+        this->addStereotype(l_Class, l_Match.captured(1));
+    }
+    return l_Match.hasMatch();
+}
+void ClassMermaidImporter::addStereotype(const QString& p_Class, const QString& p_Stereotype)
+{
+    QString& l_rStereotype = m_Classes[p_Class]->m_Stereotype;
+    if( !l_rStereotype.contains(p_Stereotype) )
+    {
+        l_rStereotype += (l_rStereotype.isEmpty() ? "" : " ") + p_Stereotype;
+    }
 }
 
 bool ClassMermaidImporter::readClass(const QString& p_Line)
@@ -87,6 +165,11 @@ bool ClassMermaidImporter::readClass(const QString& p_Line)
     }
 
     const QString l_Identifier = this->readIdentifier(l_Match.captured(1));
+    this->takeComments(l_Identifier);
+    if( !m_OpenedNamespaces.isEmpty() )
+    {
+        m_ClassNamespaces.insert(l_Identifier, m_OpenedNamespaces.last());
+    }
     const QString l_Label = I_MermaidImporter::unescape(l_Match.captured(2)).simplified();
     if( !l_Label.isEmpty() )
     {
@@ -98,7 +181,7 @@ bool ClassMermaidImporter::readClass(const QString& p_Line)
     }
     if( !l_Match.captured(4).isEmpty() )
     {
-        this->addRemark("has a stereotype, which is ignored");
+        this->addStereotype(l_Identifier, l_Match.captured(4));
     }
     if( !l_Match.captured(5).isEmpty() )
     {
@@ -113,7 +196,7 @@ bool ClassMermaidImporter::readRelation(const QString& p_Line)
     static const QString s_Cardinality("\\s*(\"[^\"]*\")?\\s*");
     static const QRegularExpression s_Relation = expression(
         QString(s_Identifier) + s_CssClass + s_Cardinality +
-        "(<\\||<|\\*|o)?(--|\\.\\.)(\\|>|>|\\*|o(?=[\\s\"]))?" +
+        MermaidRelation::getExpression() +
         s_Cardinality + s_Identifier + s_CssClass + "\\s*(?::\\s*(.*))?");
 
     const QRegularExpressionMatch l_Match = s_Relation.match(p_Line);
@@ -131,52 +214,38 @@ bool ClassMermaidImporter::readRelation(const QString& p_Line)
             this->addCssClass(i_css.first, l_Match.captured(i_css.second));
         }
     }
-    const QString l_LeftTip = l_Match.captured(4);
-    const QString l_RightTip = l_Match.captured(6);
-    const bool l_isDotted = (".." == l_Match.captured(5));
-    Relation l_Relation{"", l_Left, l_Right, I_MermaidImporter::unescape(l_Match.captured(10)).simplified()};
+    Relation l_Relation;
+    l_Relation.m_Type = ItemTypes::ASSOCIATION;
+    l_Relation.m_Style = MermaidRelation::fromMermaid(l_Match.captured(4), l_Match.captured(5), l_Match.captured(6));
+    l_Relation.m_From = l_Left;
+    l_Relation.m_To = l_Right;
+    l_Relation.m_FromCardinality = I_MermaidImporter::unescape(l_Match.captured(3).remove('"'));
+    l_Relation.m_ToCardinality = I_MermaidImporter::unescape(l_Match.captured(7).remove('"'));
+    l_Relation.m_Label = I_MermaidImporter::unescape(l_Match.captured(10)).simplified();
 
-    if( ("<|" == l_LeftTip) || ("|>" == l_RightTip) )
-    {
-        l_Relation.m_Type = l_isDotted ? ItemTypes::IMPLEMENTATION : ItemTypes::GENERALIZATION;
-        if( "|>" != l_RightTip )
-        {
-            qSwap(l_Relation.m_From, l_Relation.m_To);
-        }
-        if( !l_Relation.m_Label.isEmpty() )
-        {
-            this->addRemark("has a text, which is ignored");
-        }
-    }
-    else if( ("*" == l_LeftTip) || ("*" == l_RightTip) || ("o" == l_LeftTip) || ("o" == l_RightTip) )
-    {
-        // MeMoTo draws the tip on the side of the first item
-        const bool l_isComposition = ("*" == l_LeftTip) || ("*" == l_RightTip);
-        l_Relation.m_Type = l_isComposition ? ItemTypes::COMPOSITION : ItemTypes::AGGREGATION;
-        if( (l_isComposition ? "*" : "o") != l_LeftTip )
-        {
-            qSwap(l_Relation.m_From, l_Relation.m_To);
-        }
-    }
-    else if( l_LeftTip.isEmpty() && l_RightTip.isEmpty() && !l_isDotted && ("contains" == l_Relation.m_Label) &&
-             this->putInto(l_Left, l_Right) )
+    const RelationStyle l_Line{eRelationTip_None, eRelationTip_None, false};
+    if( (l_Line == l_Relation.m_Style) && ("contains" == l_Relation.m_Label) && this->putInto(l_Left, l_Right) )
     {
         return true;
     }
-    else
+
+    // MeMoTo has its own types for the most usual ones, whatever the side they are written from
+    const RelationStyle l_Reversed{l_Relation.m_Style.m_ToTip, l_Relation.m_Style.m_FromTip, l_Relation.m_Style.m_isDashed};
+    for( const char* i_type: {ItemTypes::GENERALIZATION, ItemTypes::IMPLEMENTATION, ItemTypes::AGGREGATION, ItemTypes::COMPOSITION} )
     {
-        l_Relation.m_Type = ItemTypes::AGGREGATION;
-        if( ("<" == l_LeftTip) && l_RightTip.isEmpty() )
+        const RelationStyle l_Style = RelationStyle::ofType(i_type);
+        if( l_Style == l_Reversed )
         {
             qSwap(l_Relation.m_From, l_Relation.m_To);
+            qSwap(l_Relation.m_FromCardinality, l_Relation.m_ToCardinality);
         }
-        this->addRemark("imported as an aggregation");
+        if( (l_Style == l_Reversed) || (l_Style == l_Relation.m_Style) )
+        {
+            l_Relation.m_Type = i_type;
+            break;
+        }
     }
-
-    if( !l_Match.captured(3).isEmpty() || !l_Match.captured(7).isEmpty() )
-    {
-        this->addRemark("has cardinalities, which are ignored");
-    }
+    this->takeComments("relation " + QString::number(m_Relations.count()));
     m_Relations.append(l_Relation);
 
     return true;
@@ -184,55 +253,19 @@ bool ClassMermaidImporter::readRelation(const QString& p_Line)
 
 void ClassMermaidImporter::readMember(const QString& p_Class, const QString& p_Member)
 {
-    static const QRegularExpression s_Method("^([^()]*\\(.*\\))([*$]?)\\s*(.*?)([*$]?)$");
-    static const QRegularExpression s_NotReturned("^(const|=|override|final|noexcept|volatile|&|:)");
+    this->takeComments(p_Class);
 
-    QString l_Member = p_Member.trimmed();
-    if( l_Member.startsWith("<<") && l_Member.endsWith(">>") )
+    const QString l_Text = p_Member.trimmed();
+    if( l_Text.startsWith("<<") && l_Text.endsWith(">>") )
     {
-        this->addRemark("is a stereotype, which is ignored");
+        this->addStereotype(p_Class, l_Text);
         return;
     }
 
-    // It would be taken for a template
-    QString l_Visibility;
-    if( !l_Member.isEmpty() && QString("+-#~").contains(l_Member[0]) && !l_Member.contains(QRegularExpression("^#\\w+;")) )
-    {
-        l_Visibility = l_Member[0];
-        l_Member = l_Member.mid(1).trimmed();
-    }
-
-    QString l_Classifier;
-    const QRegularExpressionMatch l_Method = s_Method.match(l_Member);
-    if( l_Method.hasMatch() )
-    {
-        l_Classifier = l_Method.captured(2) + l_Method.captured(4);
-        l_Member = l_Method.captured(1);
-        const QString l_Returned = l_Method.captured(3);
-        if( !l_Returned.isEmpty() )
-        {
-            l_Member += (s_NotReturned.match(l_Returned).hasMatch() ? " " : " : ") + l_Returned;
-        }
-    }
-    else if( l_Member.endsWith('$') || l_Member.endsWith('*') )
-    {
-        l_Classifier = l_Member.last(1);
-        l_Member.chop(1);
-    }
-
-    l_Member = I_MermaidImporter::unescape(ClassMermaidImporter::readTemplate(l_Member)).simplified();
-    if( l_Classifier.contains('*') )
-    {
-        l_Member.prepend("abstract ");
-    }
-    if( l_Classifier.contains('$') )
-    {
-        l_Member.prepend("static ");
-    }
-    l_Member.prepend(l_Visibility);
-
+    bool l_isMethod = false;
+    const QString l_Member = MermaidMember::fromMermaid(l_Text, l_isMethod);
     ClassModel& l_rClass = *m_Classes[p_Class];
-    (l_Method.hasMatch() ? l_rClass.m_Methods : l_rClass.m_Attributes).append(l_Member);
+    (l_isMethod ? l_rClass.m_Methods : l_rClass.m_Attributes).append(l_Member);
 }
 
 QString ClassMermaidImporter::readIdentifier(const QString& p_Text)
@@ -250,7 +283,7 @@ QString ClassMermaidImporter::readIdentifier(const QString& p_Text)
     }
     if( (l_Name != l_Ret) && (l_Ret == m_Classes[l_Ret]->m_Name) )
     {
-        m_Classes[l_Ret]->m_Name = ClassMermaidImporter::readTemplate(l_Name);
+        m_Classes[l_Ret]->m_Name = MermaidMember::templateFromMermaid(l_Name);
     }
 
     return l_Ret;
@@ -274,62 +307,66 @@ bool ClassMermaidImporter::putInto(const QString& p_Container, const QString& p_
     return true;
 }
 
-QString ClassMermaidImporter::readTemplate(const QString& p_Text)
-{
-    QString l_Ret;
-    unsigned int l_depth = 0U;
-    for( qsizetype i_char = 0; i_char < p_Text.size(); i_char++ )
-    {
-        const bool l_isFollowed = (i_char + 1 < p_Text.size()) &&
-                                  (p_Text[i_char + 1].isLetterOrNumber() || ('_' == p_Text[i_char + 1]));
-        if( '~' != p_Text[i_char] )
-        {
-            l_Ret += p_Text[i_char];
-        }
-        else if( l_isFollowed && p_Text.mid(i_char + 1).contains('~') )
-        {
-            l_Ret += '<';
-            l_depth++;
-        }
-        else if( 0U != l_depth )
-        {
-            l_Ret += '>';
-            l_depth--;
-        }
-        else
-        {
-            l_Ret += '~';
-        }
-    }
-    return l_Ret;
-}
-
 void ClassMermaidImporter::build(DiagramModel& p_rModel)
 {
+    for( const QString& i_path: m_NamespacePaths )
+    {
+        const std::shared_ptr<BoxModel> l_Namespace = m_Namespaces[i_path];
+        const qsizetype l_end = i_path.lastIndexOf('.');
+        const QString l_Identifier = i_path.mid(l_end + 1);
+        if( (l_Identifier != l_Namespace->m_Name) || (l_Identifier != MermaidIdentifier::fromName(l_Identifier, "Namespace")) )
+        {
+            l_Namespace->m_Mermaid.insert(MermaidItemData::NAMESPACE, l_Identifier);
+        }
+        this->fillComments("namespace " + i_path, *l_Namespace);
+        DiagramModel& l_rModel = (-1 == l_end) ? p_rModel : m_Namespaces[i_path.left(l_end)]->m_Contained;
+        l_rModel.add(ItemTypes::NAMESPACE, l_Namespace);
+    }
+
+    // What contains a class, and will contain the notes about it
+    const auto getContainer = [this, &p_rModel](const QString& p_Class) -> DiagramModel&
+    {
+        if( m_Containers.contains(p_Class) )
+        {
+            return m_Classes[m_Containers[p_Class]]->m_Contained;
+        }
+        return m_ClassNamespaces.contains(p_Class) ? m_Namespaces[m_ClassNamespaces[p_Class]]->m_Contained : p_rModel;
+    };
     for( const QString& i_identifier: m_Identifiers )
     {
         const std::shared_ptr<ClassModel> l_Class = m_Classes[i_identifier];
-        l_Class->m_Color = this->getColor(i_identifier);
-
-        const QString l_Container = m_Containers.value(i_identifier);
-        DiagramModel& l_rModel = l_Container.isEmpty() ? p_rModel : m_Classes[l_Container]->m_Contained;
-        l_rModel.add(ItemTypes::CLASS, l_Class);
+        this->fillItem(i_identifier, MermaidIdentifier::fromName(MermaidMember::withoutTemplate(l_Class->m_Name), "Class"), *l_Class);
+        getContainer(i_identifier).add(ItemTypes::CLASS, l_Class);
     }
 
-    for( const Relation& i_relation: m_Relations )
+    for( qsizetype i_note = 0; i_note < m_Notes.count(); i_note++ )
     {
-        const std::shared_ptr<ConnectorModel> l_Connector =
-            std::dynamic_pointer_cast<ConnectorModel>(DiagramModel::createItem(i_relation.m_Type));
-        l_Connector->m_From.m_ItemType = ConnectableTypes::CLASS;
-        l_Connector->m_From.m_ItemID = m_Classes[i_relation.m_From]->m_ID;
-        l_Connector->m_To.m_ItemType = ConnectableTypes::CLASS;
-        l_Connector->m_To.m_ItemID = m_Classes[i_relation.m_To]->m_ID;
+        const QString l_Target = m_Notes[i_note].m_Target;
+        ItemModel* l_Note = nullptr;
+        I_MermaidImporter::addNote(m_Notes[i_note].m_Text, l_Target.isEmpty() ? nullptr : m_Classes[l_Target].get(),
+                                   ConnectableTypes::CLASS, l_Target.isEmpty() ? p_rModel : getContainer(l_Target), p_rModel, l_Note);
+        this->fillComments("note " + QString::number(i_note), *l_Note);
+    }
 
-        OwnershipModel* l_Ownership = dynamic_cast<OwnershipModel*>(l_Connector.get());
-        if( (nullptr != l_Ownership) && !i_relation.m_Label.isEmpty() )
+    for( qsizetype i_number = 0; i_number < m_Relations.count(); i_number++ )
+    {
+        const Relation& l_Relation = m_Relations[i_number];
+        const std::shared_ptr<RelationModel> l_Connector =
+            std::dynamic_pointer_cast<RelationModel>(DiagramModel::createItem(l_Relation.m_Type));
+        l_Connector->m_From.m_ItemType = ConnectableTypes::CLASS;
+        l_Connector->m_From.m_ItemID = m_Classes[l_Relation.m_From]->m_ID;
+        l_Connector->m_To.m_ItemType = ConnectableTypes::CLASS;
+        l_Connector->m_To.m_ItemID = m_Classes[l_Relation.m_To]->m_ID;
+        l_Connector->m_FromCardinality = l_Relation.m_FromCardinality;
+        l_Connector->m_ToCardinality = l_Relation.m_ToCardinality;
+        l_Connector->setText(l_Relation.m_Label);
+        this->fillComments("relation " + QString::number(i_number), *l_Connector);
+
+        AssociationModel* l_Association = dynamic_cast<AssociationModel*>(l_Connector.get());
+        if( nullptr != l_Association )
         {
-            l_Ownership->m_AttributeNames = i_relation.m_Label.split(", ");
+            l_Association->m_Style = l_Relation.m_Style;
         }
-        p_rModel.add(i_relation.m_Type, l_Connector);
+        p_rModel.add(l_Relation.m_Type, l_Connector);
     }
 }

@@ -13,7 +13,7 @@ GeneralizationGraphicsItem::GeneralizationGraphicsItem(
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container):
-    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, new GeneralizationModel())
+    I_RelationGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, new GeneralizationModel(), RelationStyle::ofType(ItemTypes::GENERALIZATION))
 {
 }
 
@@ -24,14 +24,14 @@ GeneralizationGraphicsItem::GeneralizationGraphicsItem(
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
             const QList<QPoint>& p_ForcedPath):
-    I_ArrowGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, new GeneralizationModel())
+    I_RelationGraphicsItem(p_ConnectFrom, p_ConnectTo, p_fromPoint, p_toPoint, p_Container, p_ForcedPath, new GeneralizationModel(), RelationStyle::ofType(ItemTypes::GENERALIZATION))
 {
 }
 
 GeneralizationGraphicsItem::GeneralizationGraphicsItem(
             const QJsonObject& p_JsonObject,
             I_ConnectableContainer* p_Container):
-    I_ArrowGraphicsItem(p_JsonObject, p_Container, new GeneralizationModel())
+    I_RelationGraphicsItem(p_JsonObject, p_Container, new GeneralizationModel(), RelationStyle::ofType(ItemTypes::GENERALIZATION))
 {
     // The path depends on it
     this->setCurved(this->isCurved());
@@ -56,17 +56,14 @@ QString GeneralizationGraphicsItem::getSerializableName() const
 void GeneralizationGraphicsItem::openConfiguration()
 {
     GeneralizationConfiguration& l_Config = this->getConfig<GeneralizationConfiguration>();
-    l_Config.registerDiagram(this->getDiagramContainer());
-    l_Config.setListener(this->getSelectableType(), this->getID());
-
-    l_Config.setAutoRoute(!this->getPathIsForced());
+    this->fillConfiguration(l_Config);
     l_Config.setCurvedInfo(this->isCurved());
 
     ConfigWidget::open(&l_Config);
 }
 void GeneralizationGraphicsItem::applyConfiguration()
 {
-    this->setPathIsForced(!this->getConfig<GeneralizationConfiguration>().getAutoRoute());
+    this->readConfiguration(this->getConfig<GeneralizationConfiguration>());
     this->setCurved(this->getConfig<GeneralizationConfiguration>().getCurvedInfo());
 
     this->configurationApplied();

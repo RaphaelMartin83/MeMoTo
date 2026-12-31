@@ -14,6 +14,7 @@ private slots:
     void exportKnownFile();
     void exportToMermaid();
     void switchDiagram();
+    void toolsAreVisible();
     void switchDiagramKeys_data();
     void switchDiagramKeys();
     void toolKeys_data();

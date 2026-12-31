@@ -2,6 +2,7 @@
 
 #include <ConfigurationContexts/GeneralizationConfiguration.h>
 
+#include <tests/stubs/CommonGraphics/ConfigLineEditStub.h>
 #include <tests/stubs/Engine/I_ConfigurationContentStub.h>
 #include <tests/stubs/WidgetFinder.h>
 
@@ -38,11 +39,14 @@ void TestGeneralizationConfiguration::tabOrder()
 {
     GeneralizationConfiguration l_Config;
 
-    // The curved box is displayed between the auto route and the buttons
+    // The curved box is displayed between the texts and the buttons
     const QList<QCheckBox*> l_Boxes = l_Config.findChildren<QCheckBox*>();
     QCOMPARE(l_Boxes.count(), 2);
     QCOMPARE(nextWithTab(&l_Config), l_Boxes[0]);
-    QCOMPARE(nextWithTab(l_Boxes[0]), l_Boxes[1]);
+    const QList<QLineEdit*> l_Texts = l_Config.findChildren<QLineEdit*>();
+    QCOMPARE(int(l_Texts.count()), 3);
+    QCOMPARE(nextWithTab(l_Boxes[0]), l_Texts[0]);
+    QCOMPARE(nextWithTab(l_Texts[2]), l_Boxes[1]);
     QCOMPARE(nextWithTab(l_Boxes[1]), findButton(l_Config, "Cancel"));
     QCOMPARE(nextWithTab(findButton(l_Config, "Cancel")), findButton(l_Config, "OK"));
 }

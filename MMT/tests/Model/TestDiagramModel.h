@@ -12,4 +12,6 @@ private slots:
     void unknownTypes();
     void createItem();
     void translate();
+    void mermaid();
+    void mergeMermaid();
 };

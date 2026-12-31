@@ -67,6 +67,7 @@ void ClassGraphicsItem::openConfiguration()
 
     // initializes module with parameters
     this->getConfig<ClassConfiguration>().setName(this->getName());
+    this->getConfig<ClassConfiguration>().setStereotype(this->getStereotype());
     this->getConfig<ClassConfiguration>().setMethods(this->getMethodsList());
     this->getConfig<ClassConfiguration>().setAttributes(this->getAttributesList());
     this->getConfig<ClassConfiguration>().setColor(this->getColorName());
@@ -79,6 +80,7 @@ void ClassGraphicsItem::applyConfiguration()
 {
     this->setContentToHide(this->getConfig<ClassConfiguration>().isContentToHide());
     this->setName(this->getConfig<ClassConfiguration>().getName());
+    this->setStereotype(this->getConfig<ClassConfiguration>().getStereotype());
     this->setMethodsList(this->getConfig<ClassConfiguration>().getMethods());
     this->setAttributesList(this->getConfig<ClassConfiguration>().getAttributes());
     this->setColor(this->getConfig<ClassConfiguration>().getColor());

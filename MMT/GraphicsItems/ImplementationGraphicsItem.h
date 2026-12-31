@@ -1,10 +1,10 @@
 #ifndef IMPLEMENTATIONGRAPHICSITEM_H
 #define IMPLEMENTATIONGRAPHICSITEM_H
 
-#include <GraphicsItems/I_ArrowGraphicsItem.h>
+#include <GraphicsItems/I_RelationGraphicsItem.h>
 
 class ImplementationGraphicsItem:
-        public I_ArrowGraphicsItem
+        public I_RelationGraphicsItem
 {
 public:
     ImplementationGraphicsItem(

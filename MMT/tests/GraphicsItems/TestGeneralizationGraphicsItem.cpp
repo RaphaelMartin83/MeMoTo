@@ -28,11 +28,14 @@ void TestGeneralizationGraphicsItem::init()
     QCOMPARE(f.m_Connector->getSelectableType(), QString("Generalizations"));
     QCOMPARE(f.m_Connector->getSerializableName(), QString("Generalizations"));
 
-    // The line, and both sides of the arrow
+    // A line, and an empty triangle
     const QList<QGraphicsLineItem*> l_Lines = lines(f.m_Connector);
-    QCOMPARE(int(l_Lines.count()), 3);
-    QCOMPARE(l_Lines[1]->line(), QLineF(1900, 1000, 1890, 990));
-    QCOMPARE(l_Lines[2]->line(), QLineF(1900, 1000, 1890, 1010));
+    QCOMPARE(int(l_Lines.count()), 1);
+    const QGraphicsPolygonItem* l_Tip = findItem<QGraphicsPolygonItem>(f.m_Connector);
+    QCOMPARE(l_Tip->brush().color(), QColor(Qt::white));
+    QCOMPARE(int(l_Tip->polygon().count()), 3);
+    QCOMPARE(l_Tip->polygon().first(), QPointF(1900, 1000));
+    QCOMPARE(l_Tip->polygon().boundingRect().toRect(), QRect(1882, 990, 18, 20));
     QCOMPARE(l_Lines[0]->pen().style(), Qt::SolidLine);
 }
 
@@ -57,8 +60,8 @@ void TestGeneralizationGraphicsItem::curved()
     findButton(l_Config, "OK")->click();
 
     QVERIFY(f.m_Connector->isCurved());
-    // Only the arrow is made of lines
-    QCOMPARE(int(lines(f.m_Connector).count()), 2);
+    // Not made of lines any more
+    QCOMPARE(int(lines(f.m_Connector).count()), 0);
 }
 
 void TestGeneralizationGraphicsItem::curvedIsKept()
@@ -81,8 +84,10 @@ void TestGeneralizationGraphicsItem::reroute()
 void TestGeneralizationGraphicsItem::search()
 {
     Fixture f;
-    QCOMPARE(f.m_Connector->getSearchFields(), QStringList("ID"));
+    f.m_Connector->setText("is a");
+    QCOMPARE(f.m_Connector->getSearchFields(), QStringList() << "ID" << "Text");
     QCOMPARE(f.m_Connector->getDataFromField("ID"), f.m_Connector->getID().toString());
+    QCOMPARE(f.m_Connector->getDataFromField("Text"), QString("is a"));
     QCOMPARE(f.m_Connector->getDataFromField("Unknown"), QString());
 }
 
@@ -91,5 +96,5 @@ void TestGeneralizationGraphicsItem::json()
     Fixture f;
     GeneralizationGraphicsItem l_Created(f.m_Connector->toJson(), &f.m_Diagram);
     QCOMPARE(l_Created.toJson(), f.m_Connector->toJson());
-    QCOMPARE(int(lines(&l_Created).count()), 3);
+    QCOMPARE(int(lines(&l_Created).count()), 1);
 }

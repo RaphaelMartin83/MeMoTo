@@ -81,19 +81,19 @@ void TestI_DiagramContainer::init()
 
 void TestI_DiagramContainer::tools()
 {
-    // Mouse, states, choices, transitions, initial states, entry states
+    // The tools of the state machines
     Fixture f;
-    f.m_Diagram.selectToolByID(4U);
-    QCOMPARE(f.m_Diagram.getToolBox()->getCurrentToolID(), ushort(4));
+    f.m_Diagram.selectToolByID(10U);
+    QCOMPARE(f.m_Diagram.getToolBox()->getCurrentToolID(), ushort(10));
 
     f.m_Diagram.selectNextTool();
-    QCOMPARE(f.m_Diagram.getToolBox()->getCurrentToolID(), ushort(5));
+    QCOMPARE(f.m_Diagram.getToolBox()->getCurrentToolID(), ushort(11));
     f.m_Diagram.selectNextTool();
     QCOMPARE(f.m_Diagram.getToolBox()->getCurrentToolID(), ushort(0));
     f.m_Diagram.selectPreviousTool();
-    QCOMPARE(f.m_Diagram.getToolBox()->getCurrentToolID(), ushort(5));
+    QCOMPARE(f.m_Diagram.getToolBox()->getCurrentToolID(), ushort(11));
     f.m_Diagram.selectPreviousTool();
-    QCOMPARE(f.m_Diagram.getToolBox()->getCurrentToolID(), ushort(4));
+    QCOMPARE(f.m_Diagram.getToolBox()->getCurrentToolID(), ushort(10));
 
     // Changing the tool resets everything in progress
     f.m_Idle->select();
@@ -685,13 +685,19 @@ public:
     {
         return StateMermaidImporter().fromMermaid(p_Mermaid, p_rModel, p_rRemarks);
     }
+    QJsonObject kept() const
+    {
+        DiagramModel l_Model;
+        this->fillModel(l_Model);
+        return l_Model.m_Mermaid;
+    }
 };
 
 void TestI_DiagramContainer::importMermaid()
 {
     ImportingDiagram l_Diagram;
     QStringList l_Remarks;
-    QVERIFY(l_Diagram.importMermaid("stateDiagram-v2\n[*] --> A\nA --> B : go\ndirection LR", l_Remarks));
+    QVERIFY(l_Diagram.importMermaid("stateDiagram-v2\n[*] --> A\nA --> B : go\nA == B", l_Remarks));
     QCOMPARE(int(l_Remarks.count()), 1);
     // Two states, the initial one, and two transitions
     QCOMPARE(int(l_Diagram.getAllSelectables().count()), 5);
@@ -759,4 +765,31 @@ void TestI_DiagramContainer::importMermaidBelow()
         l_Areas.append(i_item->getCollisionRectangle());
     }
     QCOMPARE(int(l_Areas.count()), 5);
+}
+
+void TestI_DiagramContainer::importedMermaidIsKept()
+{
+    // What is not displayed
+    ImportingDiagram l_Diagram;
+    QStringList l_Remarks;
+    QVERIFY(l_Diagram.importMermaid("---\ntitle: First\n---\nstateDiagram-v2\nA", l_Remarks));
+    QCOMPARE(l_Remarks, QStringList());
+    const QJsonObject l_Kept = l_Diagram.kept();
+    QCOMPARE(l_Kept["FrontMatter"].toString(), QString("title: First"));
+
+    // There can only be one title
+    QVERIFY(l_Diagram.importMermaid("---\ntitle: Second\n---\nstateDiagram-v2\ndirection LR\nA", l_Remarks));
+    QCOMPARE(int(l_Remarks.count()), 1);
+    QVERIFY(l_Remarks[0].contains("FrontMatter"));
+    const QJsonObject l_Merged = l_Diagram.kept();
+    QCOMPARE(l_Merged["FrontMatter"].toString(), QString("title: First"));
+    QVERIFY(l_Merged.contains("Options"));
+
+    l_Diagram.undo();
+    QCOMPARE(l_Diagram.kept(), l_Kept);
+    l_Diagram.redo();
+    QCOMPARE(l_Diagram.kept(), l_Merged);
+
+    l_Diagram.clearAll();
+    QVERIFY(l_Diagram.kept().isEmpty());
 }

@@ -3,7 +3,7 @@
 
 #include <QGridLayout>
 #include <QPushButton>
-#include <QTextEdit>
+#include <QPlainTextEdit>
 #include <QLabel>
 #include <QComboBox>
 
@@ -31,6 +31,10 @@ public:
 
     QString getStereotype() const;
     void setStereotype(const QString& p_Stereotype);
+
+    // Line by line, without the empty ones
+    QStringList getDescription() const;
+    void setDescription(const QStringList& p_Description);
 
     QColor getColor() const;
     void setColor(QString p_Color);
@@ -65,6 +69,10 @@ private:
     // Stereotype
     QLabel* m_StereotypeLabel;
     ConfigLineEdit* m_StereotypeEdit;
+
+    // Description
+    QLabel* m_DescriptionLabel;
+    QPlainTextEdit* m_DescriptionEdit;
 
     // Color
     QComboBox* m_ColorSelection;

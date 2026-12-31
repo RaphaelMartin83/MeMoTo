@@ -11,6 +11,7 @@
 #include <GraphicsItems/CompositionGraphicsItem.h>
 #include <GraphicsItems/AggregationGraphicsItem.h>
 #include <GraphicsItems/ImplementationGraphicsItem.h>
+#include <GraphicsItems/AssociationGraphicsItem.h>
 
 class ClassDiagramScene: public I_DiagramContainer
 {

@@ -39,3 +39,17 @@ void TestClassModel::missingValues()
     QVERIFY(l_Model.m_Attributes.isEmpty());
     QVERIFY(!l_Model.m_isContentToHide);
 }
+
+void TestClassModel::stereotype()
+{
+    // Only written if there is one
+    ClassModel l_Model;
+    QVERIFY(!l_Model.toJson().contains("Stereotype"));
+    l_Model.m_Stereotype = "<<interface>>";
+
+    ClassModel l_Read;
+    l_Read.fromJson(l_Model.toJson());
+    QCOMPARE(l_Read.m_Stereotype, QString("<<interface>>"));
+    l_Read.fromJson(ClassModel().toJson());
+    QCOMPARE(l_Read.m_Stereotype, QString());
+}

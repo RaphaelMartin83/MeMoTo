@@ -63,6 +63,17 @@ const QList<QString>& I_ClassGraphicsItem::getAttributesList()
     return m_Model->m_Attributes;
 }
 
+void I_ClassGraphicsItem::setStereotype(const QString& p_Stereotype)
+{
+    m_Model->m_Stereotype = p_Stereotype;
+
+    this->refreshText();
+}
+const QString& I_ClassGraphicsItem::getStereotype() const
+{
+    return m_Model->m_Stereotype;
+}
+
 bool I_ClassGraphicsItem::isContentToHide() const
 {
     return m_Model->m_isContentToHide;
@@ -79,6 +90,7 @@ QStringList I_ClassGraphicsItem::getSearchFields() const
     l_Ret.append("Name");
     l_Ret.append("Attributes");
     l_Ret.append("Methods");
+    l_Ret.append("Stereotype");
 
     return l_Ret;
 }
@@ -104,6 +116,10 @@ QString I_ClassGraphicsItem::getDataFromField(const QString& p_FieldName) const
             l_Ret += m_Model->m_Methods[i_methods] + ';';
         }
     }
+    else if( "Stereotype" == p_FieldName )
+    {
+        l_Ret = this->getStereotype();
+    }
 
     return l_Ret;
 }
@@ -117,14 +133,18 @@ void I_ClassGraphicsItem::fromJson(const QJsonObject& p_Json)
 
 void I_ClassGraphicsItem::refreshText()
 {
-    // If to hide then nothing to display
+    // If to hide then nothing else to display
     if( this->isContentToHide() )
     {
-        m_ClassContentToDisplay->setPlainText("");
+        m_ClassContentToDisplay->setPlainText(m_Model->m_Stereotype);
         return;
     }
 
     QString l_fullText;
+    if( !m_Model->m_Stereotype.isEmpty() )
+    {
+        l_fullText = m_Model->m_Stereotype + "\n";
+    }
 
     if( m_Model->m_Methods.count() > 0U )
     {

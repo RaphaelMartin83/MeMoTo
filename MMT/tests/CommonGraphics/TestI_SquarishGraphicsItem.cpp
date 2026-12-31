@@ -9,6 +9,8 @@ QTEST_MAIN(TestI_SquarishGraphicsItem)
 class Square: public I_SquarishGraphicsItem
 {
 public:
+    using I_SquarishGraphicsItem::setDefaultColor;
+
     Square(): I_SquarishGraphicsItem(QPoint(1000, 1000), "Square", 200, 200) {}
     Square(const QJsonObject& p_Json): I_SquarishGraphicsItem(p_Json) {}
 
@@ -276,7 +278,29 @@ void TestI_SquarishGraphicsItem::savedColor()
     for( const Square* i_square: {&l_Created, &l_Loaded} )
     {
         QCOMPARE(i_square->getColor(), displayed);
-        // Still the same once saved
-        QCOMPARE(QColor(i_square->toJson()["Color"].toString()), displayed);
+        // Saved as it was written: it has not been chosen
+        QCOMPARE(i_square->toJson()["Color"].toString(), QColor(color).isValid() ? color : "");
     }
+
+    // Choosing the color which is already displayed changes nothing
+    l_Loaded.setColor(displayed);
+    QCOMPARE(l_Loaded.toJson()["Color"].toString(), QColor(color).isValid() ? color : "");
+    l_Loaded.setColor(Qt::blue);
+    QCOMPARE(QColor(l_Loaded.toJson()["Color"].toString()), QColor(Qt::blue));
+}
+
+void TestI_SquarishGraphicsItem::defaultColor()
+{
+    QJsonObject l_Json = Square().toJson();
+    l_Json["Color"] = "";
+    Square l_Square(l_Json);
+    l_Square.setDefaultColor(QColor("lavender"));
+    QCOMPARE(l_Square.getColor(), QColor("lavender"));
+    QCOMPARE(l_Square.toJson()["Color"].toString(), QString());
+
+    // Only used by the items without color
+    l_Json["Color"] = "red";
+    Square l_Red(l_Json);
+    l_Red.setDefaultColor(QColor("lavender"));
+    QCOMPARE(l_Red.getColor(), QColor(Qt::red));
 }

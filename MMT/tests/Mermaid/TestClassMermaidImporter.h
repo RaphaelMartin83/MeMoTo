@@ -14,10 +14,16 @@ private slots:
     void relations();
     void remarks_data();
     void remarks();
-    void namespaces();
     void contained();
     void impossibleContained_data();
     void impossibleContained();
     void colors();
     void roundTrip();
+    void stereotypes_data();
+    void stereotypes();
+    void namespaces_data();
+    void namespaces();
+    void notes();
+    void dashes();
+    void nothingIsLost();
 };
