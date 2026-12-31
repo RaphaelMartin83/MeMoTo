@@ -76,7 +76,7 @@ private:
 
     QWidget* m_emptySpace;
 
-    I_SharingConfigurationListener* m_Listener;
+    I_SharingConfigurationListener* m_Listener = nullptr;
 };
 
 #endif // SHARINGCONFIGURATION_H

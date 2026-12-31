@@ -15,16 +15,19 @@ public:
             const I_Connectable* p_ConnectTo,
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
-            I_ConnectableContainer* p_Container);
+            I_ConnectableContainer* p_Container,
+            ConnectorModel* p_Model = nullptr);
     GraphicConnector(
             const I_Connectable* p_ConnectFrom,
             const I_Connectable* p_ConnectTo,
             const QPoint& p_fromPoint,
             const QPoint& p_toPoint,
             I_ConnectableContainer* p_Container,
-            const QList<QPoint>& p_ForcedPath);
+            const QList<QPoint>& p_ForcedPath,
+            ConnectorModel* p_Model = nullptr);
     GraphicConnector(const QJsonObject& p_JsonObject,
-                     I_ConnectableContainer* p_Container);
+                     I_ConnectableContainer* p_Container,
+                     ConnectorModel* p_Model = nullptr);
 
     bool isCurved() const;
     void setCurved(bool p_isCurved);
@@ -67,7 +70,6 @@ private:
 
     int m_SelectedHandleID;
     bool m_isFullySelected;
-    bool m_isCurved;
     int m_endReduction;
     int m_startReduction;
 };

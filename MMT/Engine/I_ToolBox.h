@@ -3,7 +3,7 @@
 
 #include <QGraphicsScene>
 
-#include "MeMoToThemeDefinition.h"
+#include <Engine/MeMoToThemeDefinition.h>
 #include "I_ToolSwitcherListener.h"
 #include "I_Connectable.h"
 #include "I_Tool.h"

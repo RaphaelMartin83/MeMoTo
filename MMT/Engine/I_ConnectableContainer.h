@@ -6,6 +6,8 @@
 
 #include "I_Serializable.h"
 
+#include <Model/DiagramModel.h>
+
 class I_ConnectableContainer:
         public I_Serializable
 {
@@ -148,7 +150,13 @@ public:
 
     QPoint getSelectionCoord();
     void unselectAll();
+
+    DiagramModel getContentModel() const;
     virtual QJsonObject toJson() const;
+
+protected:
+    // Adds the items to the model of the content
+    virtual void fillModel(DiagramModel& p_rModel) const;
 
 private:
 

@@ -1,5 +1,3 @@
-#include <QJsonArray>
-
 #include "Connector.h"
 #include "GridReferential.h"
 #include "I_ConnectableContainer.h"
@@ -10,9 +8,11 @@ Connector::Connector(const I_Connectable* p_ConnectFrom,
               const I_Connectable* p_ConnectTo,
               const QPoint& p_fromPoint,
               const QPoint& p_toPoint,
-              I_ConnectableContainer* p_Container):
-    m_Path()
-  , m_PathIsForced(false)
+              I_ConnectableContainer* p_Container,
+              ConnectorModel* p_Model):
+    I_Connector(p_Model)
+  , m_Model(this->getModelAs<ConnectorModel>())
+  , m_Path()
   , m_Container(p_Container)
   , m_ClearanceFromConnectables(CLEARANCE_FROM_CONNECTABLE)
 {
@@ -33,9 +33,11 @@ Connector::Connector(const I_Connectable* p_ConnectFrom,
               const QPoint& p_fromPoint,
               const QPoint& p_toPoint,
               I_ConnectableContainer* p_Container,
-              const QList<QPoint>& p_ForcedPath):
-    m_Path()
-  , m_PathIsForced(true)
+              const QList<QPoint>& p_ForcedPath,
+              ConnectorModel* p_Model):
+    I_Connector(p_Model)
+  , m_Model(this->getModelAs<ConnectorModel>())
+  , m_Path()
   , m_Container(p_Container)
   , m_ClearanceFromConnectables(CLEARANCE_FROM_CONNECTABLE)
 {
@@ -54,10 +56,11 @@ Connector::Connector(const I_Connectable* p_ConnectFrom,
 }
 
 Connector::Connector(const QJsonObject& p_JsonObject,
-                     I_ConnectableContainer* p_Container):
-    I_Connector(p_JsonObject)
+                     I_ConnectableContainer* p_Container,
+                     ConnectorModel* p_Model):
+    I_Connector(p_JsonObject, p_Model)
+  , m_Model(this->getModelAs<ConnectorModel>())
   , m_Path()
-  , m_PathIsForced(false)
   , m_Container(p_Container)
   , m_ClearanceFromConnectables(CLEARANCE_FROM_CONNECTABLE)
 {
@@ -73,61 +76,43 @@ void Connector::setClearanceFromConnectables(int p_Clearance)
     m_ClearanceFromConnectables = p_Clearance;
 }
 
-// I_Serializable
-QJsonObject Connector::toJson() const
+const ItemModel& Connector::getModel() const
 {
-    QJsonObject l_MyJson = I_Connector::toJson();
+    m_Model->m_Position = this->getPos();
 
-    l_MyJson.insert("ConnectFromType", this->getConnectFrom()->getConnectableType());
-    l_MyJson.insert("ConnectFromID", this->getConnectFrom()->getID().toString());
-    l_MyJson.insert("ConnectFromDirection", this->getConnectFrom()->getConnectDirectionFromPos(this->getPath()[0U]));
-    l_MyJson.insert("ConnectFromNumber", this->getConnectFrom()->getConnectionIDFromPos(this->getPath()[0U]));
+    m_Model->m_From.m_ItemType = m_ConnectFrom->getConnectableType();
+    m_Model->m_From.m_ItemID = m_ConnectFrom->getID();
+    m_Model->m_From.m_Direction = m_ConnectFrom->getConnectDirectionFromPos(m_Path.first());
+    m_Model->m_From.m_HandleNumber = m_ConnectFrom->getConnectionIDFromPos(m_Path.first());
 
-    l_MyJson.insert("ConnectToType", this->getConnectTo()->getConnectableType());
-    l_MyJson.insert("ConnectToID", this->getConnectTo()->getID().toString());
-    l_MyJson.insert("ConnectToDirection", this->getConnectTo()->getConnectDirectionFromPos(this->getPath().last()));
-    l_MyJson.insert("ConnectToNumber", this->getConnectTo()->getConnectionIDFromPos(this->getPath().last()));
+    m_Model->m_To.m_ItemType = m_ConnectTo->getConnectableType();
+    m_Model->m_To.m_ItemID = m_ConnectTo->getID();
+    m_Model->m_To.m_Direction = m_ConnectTo->getConnectDirectionFromPos(m_Path.last());
+    m_Model->m_To.m_HandleNumber = m_ConnectTo->getConnectionIDFromPos(m_Path.last());
 
-    if( true == m_PathIsForced )
+    m_Model->m_ForcedPath.clear();
+    if( true == m_Model->m_isPathForced )
     {
-        // Write points between start and end
-        QJsonArray l_PathJson;
-        for( unsigned short i_Points = 1U; i_Points < (m_Path.count() - 1U); i_Points++ )
-        {
-            QJsonArray l_PointJson;
-            l_PointJson.append(m_Path[i_Points].x());
-            l_PointJson.append(m_Path[i_Points].y());
-            l_PathJson.append(l_PointJson);
-        }
-        l_MyJson.insert("ForcedPath", l_PathJson);
+        // Both ends are not part of it
+        m_Model->m_ForcedPath = m_Path.mid(1, m_Path.count() - 2);
     }
 
-    return l_MyJson;
+    return *m_Model;
 }
 
+// I_Serializable
 void Connector::fromJson(const QJsonObject& p_JsonObject)
 {
     I_Connector::fromJson(p_JsonObject);
 
-    Connector::setConnectFrom(m_Container->getConnectableFromTypeAndID(
-                            p_JsonObject.find("ConnectFromType")->toString(),
-                            QUuid::fromString(p_JsonObject.find("ConnectFromID")->toString())));
-    Connector::setConnectTo(m_Container->getConnectableFromTypeAndID(
-                            p_JsonObject.find("ConnectToType")->toString(),
-                            QUuid::fromString(p_JsonObject.find("ConnectToID")->toString())));
+    const ConnectorModel::End& l_From = m_Model->m_From;
+    const ConnectorModel::End& l_To = m_Model->m_To;
 
-    QPoint l_FromPoint = Connector::getConnectFrom()->getConnectionPosFromIDAndDirection(
-                                    p_JsonObject.find("ConnectFromNumber")->toInt(),
-                                    static_cast<eConnectDirection>(p_JsonObject.find("ConnectFromDirection")->toInt()));
-    QPoint l_ToPoint = Connector::getConnectTo()->getConnectionPosFromIDAndDirection(
-                                    p_JsonObject.find("ConnectToNumber")->toInt(),
-                                    static_cast<eConnectDirection>(p_JsonObject.find("ConnectToDirection")->toInt()));
-    QJsonArray l_PathJson;
-    QJsonObject::const_iterator l_PathFound = p_JsonObject.find("ForcedPath");
-    if( p_JsonObject.end() != l_PathFound )
-    {
-        l_PathJson = l_PathFound->toArray();
-    }
+    Connector::setConnectFrom(m_Container->getConnectableFromTypeAndID(l_From.m_ItemType, l_From.m_ItemID));
+    Connector::setConnectTo(m_Container->getConnectableFromTypeAndID(l_To.m_ItemType, l_To.m_ItemID));
+
+    const QPoint l_FromPoint = m_ConnectFrom->getConnectionPosFromIDAndDirection(l_From.m_HandleNumber, l_From.m_Direction);
+    const QPoint l_ToPoint = m_ConnectTo->getConnectionPosFromIDAndDirection(l_To.m_HandleNumber, l_To.m_Direction);
 
     m_ConnectionFromDirection = m_ConnectFrom->getConnectDirectionFromPos(l_FromPoint);
     m_ConnectionToDirection = m_ConnectTo->getConnectDirectionFromPos(l_ToPoint);
@@ -135,7 +120,7 @@ void Connector::fromJson(const QJsonObject& p_JsonObject)
     m_ConnectionFromID = m_ConnectFrom->getConnectionIDFromPos(l_FromPoint);
     m_ConnectionToID = m_ConnectTo->getConnectionIDFromPos(l_ToPoint);
 
-    if( 0U == l_PathJson.count() )
+    if( false == m_Model->m_isPathForced )
     {
         // Path is not forced, needs route
         this->route(l_FromPoint, l_ToPoint);
@@ -145,11 +130,9 @@ void Connector::fromJson(const QJsonObject& p_JsonObject)
         // Path is forced, just copy it
         m_Path.clear();
         m_Path.append(l_FromPoint);
-        for( unsigned short i_Points = 0U; i_Points < l_PathJson.count(); i_Points++ )
+        for( unsigned short i_Points = 0U; i_Points < m_Model->m_ForcedPath.count(); i_Points++ )
         {
-            QPoint l_Point(l_PathJson[i_Points].toArray()[0U].toInt(),
-                    l_PathJson[i_Points].toArray()[1U].toInt());
-            this->setPath(i_Points + 1U, l_Point);
+            this->setPath(i_Points + 1U, m_Model->m_ForcedPath[i_Points]);
         }
         m_Path.append(l_ToPoint);
     }
@@ -162,7 +145,7 @@ const QList<QPoint>& Connector::getPath() const
 
 void Connector::setPath(unsigned short p_index, QPoint p_Point)
 {
-    m_PathIsForced = true;
+    m_Model->m_isPathForced = true;
     if(m_Path.count() > p_index)
     {
         m_Path[p_index] = GridReferential::getPointOnGrid(p_Point);
@@ -177,15 +160,16 @@ void Connector::setPath(const QList<QPoint>& p_Points)
     QPoint l_FromPt = this->getPath().first();
     QPoint l_ToPoint = this->getPath().last();
 
+    m_Model->m_isPathForced = true;
     m_Path.clear();
 
-    this->setPath(0U, l_FromPt);
-    unsigned short i_pt = 1U;
-    for(; i_pt <= p_Points.count(); i_pt++)
+    // Both ends are on the items, which may not be on the grid
+    m_Path.append(l_FromPt);
+    for(unsigned short i_pt = 1U; i_pt <= p_Points.count(); i_pt++)
     {
         this->setPath(i_pt, p_Points[i_pt - 1U]);
     }
-    this->setPath(i_pt, l_ToPoint);
+    m_Path.append(l_ToPoint);
 }
 
 I_ConnectableContainer* Connector::getContainer()
@@ -243,11 +227,11 @@ void Connector::setConnectionToID(unsigned short p_ID)
 }
 bool Connector::getPathIsForced() const
 {
-    return m_PathIsForced;
+    return m_Model->m_isPathForced;
 }
 void Connector::setPathIsForced(bool p_isForced)
 {
-    m_PathIsForced = p_isForced;
+    m_Model->m_isPathForced = p_isForced;
 }
 
 bool Connector::needReroute() const
@@ -260,7 +244,7 @@ bool Connector::needReroute() const
 void Connector::route(const QPoint& p_fromPoint, const QPoint& p_toPoint)
 {
     m_Path.clear();
-    m_PathIsForced = false;
+    m_Model->m_isPathForced = false;
 
     // First rough sorting of routing cases to divide algorithm
     if( (eConnectionDirection_Bottom == m_ConnectionFromDirection) && (eConnectionDirection_Top == m_ConnectionToDirection) )
@@ -440,7 +424,7 @@ void Connector::reroute()
     QPoint l_fromPoint = m_ConnectFrom->getConnectionPosFromIDAndDirection(m_ConnectionFromID, m_ConnectionFromDirection);
     QPoint l_toPoint = m_ConnectTo->getConnectionPosFromIDAndDirection(m_ConnectionToID, m_ConnectionToDirection);
 
-    if( true == m_PathIsForced )
+    if( true == m_Model->m_isPathForced )
     {
         // Compute displacement of from point and to point
         int l_fdx = l_fromPoint.x() - m_Path[0].x();
@@ -450,7 +434,7 @@ void Connector::reroute()
         if( (l_fdx == l_tdx) && (l_fdy == l_tdy) )
         {
             // It's a translation
-            for( unsigned int i_pt = 0U; i_pt < this->getPath().count(); i_pt++ )
+            for( unsigned int i_pt = 1U; i_pt < (this->getPath().count() - 1U); i_pt++ )
             {
                 QPoint l_tmpPt = this->getPath()[i_pt];
                 l_tmpPt.setX(l_tmpPt.x() + l_fdx);
@@ -458,12 +442,10 @@ void Connector::reroute()
                 this->setPath(i_pt, l_tmpPt);
             }
         }
-        else
-        {
-            // It's not a translation, do what we can
-            this->setPath(0U, l_fromPoint);
-            this->setPath(this->getPath().count() - 1, l_toPoint);
-        }
+
+        // Both ends always follow the items
+        m_Path.first() = l_fromPoint;
+        m_Path.last() = l_toPoint;
     }
     else
     {
@@ -821,6 +803,7 @@ void Connector::routeBackToFace(const QPoint& p_fromPoint, const QPoint& p_toPoi
                 // In this case, the shortcut needs space with to target element
                 l_Point2.setX(p_toPoint.x() - this->getClearanceFromConnectables());
                 m_Path.last() = l_Point2;
+                l_Point3.setX(l_Point2.x());
             }
             // Means we can go straight at the last Y
             l_Point3.setY(p_toPoint.y());
@@ -868,6 +851,7 @@ void Connector::routeBackToFace(const QPoint& p_fromPoint, const QPoint& p_toPoi
                 // In this case, the shortcut needs space with to target element
                 l_Point2.setX(p_toPoint.x() + this->getClearanceFromConnectables());
                 m_Path.last() = l_Point2;
+                l_Point3.setX(l_Point2.x());
             }
             // Means we can go straight at the last Y
             l_Point3.setY(p_toPoint.y());
@@ -1150,7 +1134,6 @@ void Connector::routeBackToSide(const QPoint& p_fromPoint, const QPoint& p_toPoi
         {
             // Bottom
             l_Point3.setY(l_fromCollisionRect.bottom() + this->getClearanceFromConnectables());
-            m_Path.append(l_Point3);
         }
         else
         {
@@ -1200,7 +1183,6 @@ void Connector::routeBackToSide(const QPoint& p_fromPoint, const QPoint& p_toPoi
         {
             // Bottom
             l_Point3.setY(l_fromCollisionRect.bottom() + this->getClearanceFromConnectables());
-            m_Path.append(l_Point3);
         }
         else
         {

@@ -1,8 +1,10 @@
 #ifndef EXTERNALCLASSGRAPHICSITEM_H
 #define EXTERNALCLASSGRAPHICSITEM_H
 
-#include <Engine/I_ClassGraphicsItem.h>
+#include <GraphicsItems/I_ClassGraphicsItem.h>
 #include <Engine/I_Configurable.h>
+
+#include <Model/ExternalClassModel.h>
 
 class ExternalClassGraphicsItem:
         public I_ClassGraphicsItem,
@@ -29,8 +31,6 @@ public:
     QString getConnectableType() const;
 
     // I_Serializable overloads
-    QJsonObject toJson() const;
-    void fromJson(const QJsonObject& p_Json);
     QString getSerializableName() const;
 
     const QString& getRoot() const;
@@ -45,8 +45,8 @@ public:
     static const char* SERIALIZABLE_NAME;
 
 private:
-    QString m_Root;
-    QString m_Path;
+    // Belongs to I_GraphicsItem
+    ExternalClassModel* m_Model;
 };
 
 #endif // EXTERNALCLASSGRAPHICSITEM_H

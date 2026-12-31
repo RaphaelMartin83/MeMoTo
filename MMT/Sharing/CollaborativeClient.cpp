@@ -37,13 +37,19 @@ void CollaborativeClient::serverDisconnected()
 }
 void CollaborativeClient::dataReady(QByteArray p_Message)
 {
-    m_Listener->dataChanged(p_Message);
+    if( nullptr != m_Listener )
+    {
+        m_Listener->dataChanged(p_Message);
+    }
 }
 void CollaborativeClient::errorOccurred()
 {
     ErrorDisplayer::displayError("Connection error", this->errorString());
     this->close();
-    m_Listener->connectionClosed();
+    if( nullptr != m_Listener )
+    {
+        m_Listener->connectionClosed();
+    }
 }
 
 void CollaborativeClient::registerListener(I_ConnectionListener* p_Listener)

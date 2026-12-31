@@ -42,12 +42,16 @@ file(GLOB CONFIGURATION_CONTEXTS_HEADERS "ConfigurationContexts/*.h")
 file(GLOB CONFIGURATION_CONTEXTS_SOURCES "ConfigurationContexts/*.cpp")
 file(GLOB ENGINE_HEADERS "Engine/*.h")
 file(GLOB ENGINE_SOURCES "Engine/*.cpp")
+file(GLOB MODEL_HEADERS "Model/*.h")
+file(GLOB MODEL_SOURCES "Model/*.cpp")
+file(GLOB MERMAID_HEADERS "Mermaid/*.h")
+file(GLOB MERMAID_SOURCES "Mermaid/*.cpp")
 file(GLOB SHARING_HEADERS "Sharing/*.h")
 file(GLOB SHARING_SOURCES "Sharing/*.cpp")
 
 set(PROJECT_SOURCES
     main.cpp
-    MeMoToApplication.h MeMoToApplication.cpp MeMoToThemeDefinition.h
+    MeMoToApplication.h MeMoToApplication.cpp
     MainWindow.h MainWindow.cpp I_MainWindowListener.h
     ${COMMON_GRAPHICS_HEADERS} ${COMMON_GRAPHICS_SOURCES}
     ${DIAGRAM_SCENES_HEADERS} ${DIAGRAM_SCENES_SOURCES}
@@ -55,6 +59,8 @@ set(PROJECT_SOURCES
     ${TOOLBOX_SCENES_HEADERS} ${TOOLBOX_SCENES_SOURCES}
     ${CONFIGURATION_CONTEXTS_HEADERS} ${CONFIGURATION_CONTEXTS_SOURCES}
     ${ENGINE_HEADERS} ${ENGINE_SOURCES}
+    ${MODEL_HEADERS} ${MODEL_SOURCES}
+    ${MERMAID_HEADERS} ${MERMAID_SOURCES}
     ${SHARING_HEADERS} ${SHARING_SOURCES}
     ${TS_FILES}
 )
@@ -87,6 +93,12 @@ else()
     qt5_create_translation(QM_FILES ${CMAKE_SOURCE_DIR} ${TS_FILES})
 endif()
 
+if(APPLE)
+    # Icon of the application, copied into the bundle
+    target_sources(MMT PRIVATE logo/logo.icns)
+    set_source_files_properties(logo/logo.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+endif()
+
 target_compile_definitions(MMT PRIVATE MEMOTO_VERSION_FULL="${MEMOTO_VERSION_FULL}")
 
 target_link_libraries(MMT
@@ -98,9 +110,11 @@ target_link_libraries(MMT
 )
 
 set_target_properties(MMT PROPERTIES
-    MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
-    MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+    MACOSX_BUNDLE_GUI_IDENTIFIER io.github.raphaelmartin83.memoto
+    MACOSX_BUNDLE_BUNDLE_NAME MeMoTo
+    MACOSX_BUNDLE_ICON_FILE logo.icns
+    MACOSX_BUNDLE_BUNDLE_VERSION ${MEMOTO_VERSION_MAJOR}.${MEMOTO_VERSION_MINOR}.${MEMOTO_VERSION_PATCH}
+    MACOSX_BUNDLE_SHORT_VERSION_STRING ${MEMOTO_VERSION_MAJOR}.${MEMOTO_VERSION_MINOR}.${MEMOTO_VERSION_PATCH}
     MACOSX_BUNDLE TRUE
     WIN32_EXECUTABLE TRUE
 )

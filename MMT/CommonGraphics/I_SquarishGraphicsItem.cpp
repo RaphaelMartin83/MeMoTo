@@ -1,9 +1,10 @@
 #include <QBrush>
+#include <QPen>
 #include <QTextDocument>
 #include <QTextOption>
 
 #include <Engine/HumanReadableColor.h>
-#include <MeMoToThemeDefinition.h>
+#include <Engine/MeMoToThemeDefinition.h>
 
 #include "I_SquarishGraphicsItem.h"
 
@@ -11,32 +12,38 @@
 static const unsigned short DEFAULT_HANDLES_DIAMETER = 8U;
 static const unsigned short MIN_DIST_BETWEEN_HANDLES = 5U;
 static const unsigned short SQUARE_CORNERS_SELECTION_THICKNESS = 30U;
+// Smallest size reachable with the mouse: something shall be left between both selection corners
+static const int SQUARE_MIN_SIZE = 80;
 static const unsigned short SQUARE_TEXT_LABELS_HEIGHT = 15U;
+static const QColor DEFAULT_SQUARE_COLOR("blanchedalmond");
 static const unsigned short SQUARE_CLEARANCE = static_cast<unsigned short>(GridReferential::getGridDistance(100U));
 
 I_SquarishGraphicsItem::I_SquarishGraphicsItem(const QPoint& p_Pos, const QString& p_Name,
                                               unsigned short p_Width,
-                                              unsigned short p_Height):
-    I_ContainerGraphicsItem(p_Pos)
+                                              unsigned short p_Height,
+                                              BoxModel* p_Model):
+    I_ContainerGraphicsItem(p_Pos, (nullptr != p_Model) ? p_Model : new BoxModel())
+  , m_Model(this->getModelAs<BoxModel>())
+  , m_DefaultColor(DEFAULT_SQUARE_COLOR)
   , m_Rect(nullptr)
   , m_Handles()
   , m_SelectedHandlesDirection(eConnectionDirection_None)
   , m_SelectedHandleForConnectionFrom(nullptr)
   , m_SelectedHandleForConnectionTo(nullptr)
-  , m_Name(p_Name)
 {
+    m_Model->m_Name = p_Name;
     this->setWidth(p_Width);
     this->setHeight(p_Height);
 
     m_Rect = new GraphicsRoundedRectItem(QRect(
-                                       this->getPos().x() - (m_Width/2),
-                                       this->getPos().y() - (m_Height/2),
-                                       m_Width,
-                                       m_Height));
-    m_Rect->setBrush(QColor("blanchedalmond"));
+                                       this->getPos().x() - (m_Model->m_Width/2),
+                                       this->getPos().y() - (m_Model->m_Height/2),
+                                       m_Model->m_Width,
+                                       m_Model->m_Height));
+    this->setColor(DEFAULT_SQUARE_COLOR);
     this->addToGroup(m_Rect);
 
-    m_NameGraphicsItem = new QGraphicsTextItem(m_Name);
+    m_NameGraphicsItem = new QGraphicsTextItem(m_Model->m_Name);
     m_NameGraphicsItem->document()->setDefaultTextOption(QTextOption(Qt::AlignCenter));
     this->addToGroup(m_NameGraphicsItem);
 
@@ -78,22 +85,19 @@ I_SquarishGraphicsItem::I_SquarishGraphicsItem(const QPoint& p_Pos, const QStrin
     I_SquarishGraphicsItem::refreshDisplay();
 }
 
-I_SquarishGraphicsItem::I_SquarishGraphicsItem(const QJsonObject& p_Json):
-      I_ContainerGraphicsItem(p_Json)
+I_SquarishGraphicsItem::I_SquarishGraphicsItem(const QJsonObject& p_Json, BoxModel* p_Model):
+    I_ContainerGraphicsItem(p_Json, (nullptr != p_Model) ? p_Model : new BoxModel())
+  , m_Model(this->getModelAs<BoxModel>())
+  , m_DefaultColor(DEFAULT_SQUARE_COLOR)
 {
-    this->setWidth(p_Json.find("Width")->toInt());
-    this->setHeight(p_Json.find("Height")->toInt());
-    m_Name = p_Json.find("Name")->toString();
-
     m_Rect = new GraphicsRoundedRectItem(QRect(
-                                       this->getPos().x() - (m_Width/2),
-                                       this->getPos().y() - (m_Height/2),
-                                       m_Width,
-                                       m_Height));
-    m_Rect->setBrush(QColor("blanchedalmond"));
+                                       this->getPos().x() - (m_Model->m_Width/2),
+                                       this->getPos().y() - (m_Model->m_Height/2),
+                                       m_Model->m_Width,
+                                       m_Model->m_Height));
     this->addToGroup(m_Rect);
 
-    m_NameGraphicsItem = new QGraphicsTextItem(m_Name);
+    m_NameGraphicsItem = new QGraphicsTextItem(m_Model->m_Name);
     m_NameGraphicsItem->document()->setDefaultTextOption(QTextOption(Qt::AlignCenter));
     this->addToGroup(m_NameGraphicsItem);
 
@@ -132,11 +136,7 @@ I_SquarishGraphicsItem::I_SquarishGraphicsItem(const QJsonObject& p_Json):
     m_BotDoubleArrow->setVisible(false);
     this->addToGroup(m_BotDoubleArrow);
 
-    QString l_JsonColor = p_Json.find("Color")->toString();
-    if("" != l_JsonColor)
-    {
-        this->setColor(QColor(l_JsonColor));
-    }
+    this->displayModelColor();
 
     I_SquarishGraphicsItem::refreshDisplay();
 }
@@ -158,27 +158,27 @@ I_SquarishGraphicsItem::~I_SquarishGraphicsItem()
 void I_SquarishGraphicsItem::refreshDisplay()
 {
     m_Rect->setRect(QRect(
-                       this->getPos().x() - (m_Width/2),
-                        this->getPos().y() - (m_Height/2),
-                       m_Width,
-                       m_Height));
-    QPoint l_NameGraphicsItemPos(this->getPos().x() - (m_Width/2),
-                                 this->getPos().y() - (m_Height/2));
+                       this->getPos().x() - (m_Model->m_Width/2),
+                        this->getPos().y() - (m_Model->m_Height/2),
+                       m_Model->m_Width,
+                       m_Model->m_Height));
+    QPoint l_NameGraphicsItemPos(this->getPos().x() - (m_Model->m_Width/2),
+                                 this->getPos().y() - (m_Model->m_Height/2));
     m_NameGraphicsItem->setPos(l_NameGraphicsItemPos);
-    m_NameGraphicsItem->setTextWidth(m_Width);
-    m_NameGraphicsItem->setPlainText(m_Name);
+    m_NameGraphicsItem->setTextWidth(m_Model->m_Width);
+    m_NameGraphicsItem->setPlainText(m_Model->m_Name);
     m_NameGraphicsItem->setDefaultTextColor(TEXT_GRAPHICS_COLOR);
-    m_LineUnderTitle->setLine(QLine(this->getPos().x() - (m_Width/2),
-                                    this->getPos().y() - (m_Height/2) + SQUARE_TEXT_LABELS_HEIGHT*2,
-                                    this->getPos().x() + (m_Width/2),
-                                    this->getPos().y() - (m_Height/2) + SQUARE_TEXT_LABELS_HEIGHT*2));
+    m_LineUnderTitle->setLine(QLine(this->getPos().x() - (m_Model->m_Width/2),
+                                    this->getPos().y() - (m_Model->m_Height/2) + SQUARE_TEXT_LABELS_HEIGHT*2,
+                                    this->getPos().x() + (m_Model->m_Width/2),
+                                    this->getPos().y() - (m_Model->m_Height/2) + SQUARE_TEXT_LABELS_HEIGHT*2));
 
-    m_LeftDoubleArrow->setPosition(QPoint(this->getPos().x() - (m_Width/2),
+    m_LeftDoubleArrow->setPosition(QPoint(this->getPos().x() - (m_Model->m_Width/2),
                                           this->getPos().y()));
-    m_RightDoubleArrow->setPosition(QPoint(this->getPos().x() + (m_Width/2),
+    m_RightDoubleArrow->setPosition(QPoint(this->getPos().x() + (m_Model->m_Width/2),
                                            this->getPos().y()));
-    m_TopDoubleArrow->setPosition(QPoint(this->getPos().x(), this->getPos().y() - (m_Height/2)));
-    m_BotDoubleArrow->setPosition(QPoint(this->getPos().x(), this->getPos().y() + (m_Height/2)));
+    m_TopDoubleArrow->setPosition(QPoint(this->getPos().x(), this->getPos().y() - (m_Model->m_Height/2)));
+    m_BotDoubleArrow->setPosition(QPoint(this->getPos().x(), this->getPos().y() + (m_Model->m_Height/2)));
 
     this->deleteHandles();
     this->setupHandles();
@@ -197,33 +197,66 @@ void I_SquarishGraphicsItem::refreshDisplay()
 
 void I_SquarishGraphicsItem::setWidth(unsigned short p_Width)
 {
-    m_Width = p_Width;
+    m_Model->m_Width = p_Width;
 }
 void I_SquarishGraphicsItem::setHeight(unsigned short p_Height)
 {
-    m_Height = p_Height;
+    m_Model->m_Height = p_Height;
 }
 unsigned short I_SquarishGraphicsItem::getWidth() const
 {
-    return m_Width;
+    return m_Model->m_Width;
 }
 unsigned short I_SquarishGraphicsItem::getHeight() const
 {
-    return m_Height;
+    return m_Model->m_Height;
 }
 
 void I_SquarishGraphicsItem::setName(const QString& p_Name)
 {
-    m_Name = p_Name;
-    m_NameGraphicsItem->setPlainText(m_Name);
+    m_Model->m_Name = p_Name;
+    m_NameGraphicsItem->setPlainText(m_Model->m_Name);
 }
 const QString& I_SquarishGraphicsItem::getName() const
 {
-    return m_Name;
+    return m_Model->m_Name;
 }
 void I_SquarishGraphicsItem::setColor(QColor p_Color)
 {
-    m_Rect->setBrush(p_Color);
+    // The forms give the color back when it has not been changed. It is kept as it was written, or not chosen.
+    if( p_Color != this->getColor() )
+    {
+        m_Rect->setBrush(p_Color);
+        m_Model->m_Color = this->getColorName();
+    }
+}
+void I_SquarishGraphicsItem::displayModelColor()
+{
+    if( m_isFrame )
+    {
+        return;
+    }
+
+    const QColor l_Color(m_Model->m_Color);
+    m_Rect->setBrush(l_Color.isValid() ? l_Color : m_DefaultColor);
+    if( !l_Color.isValid() )
+    {
+        m_Model->m_Color.clear();
+    }
+}
+void I_SquarishGraphicsItem::setDefaultColor(const QColor& p_Color)
+{
+    m_DefaultColor = p_Color;
+    this->displayModelColor();
+}
+void I_SquarishGraphicsItem::displayAsFrame()
+{
+    m_isFrame = true;
+    m_Model->m_Color.clear();
+    m_Rect->setBrush(Qt::NoBrush);
+    m_Rect->setPen(QPen(Qt::DashLine));
+    m_NameGraphicsItem->setVisible(false);
+    m_LineUnderTitle->setVisible(false);
 }
 QColor I_SquarishGraphicsItem::getColor() const
 {
@@ -231,8 +264,9 @@ QColor I_SquarishGraphicsItem::getColor() const
 }
 QString I_SquarishGraphicsItem::getColorName() const
 {
-    HumanReadableColor l_Color(this->getColor());
-    return l_Color.getHumanReadableColor();
+    const QString l_Name = HumanReadableColor(this->getColor()).getHumanReadableColor();
+    // Otherwise it would be lost once saved
+    return l_Name.isEmpty() ? this->getColor().name() : l_Name;
 }
 
 void I_SquarishGraphicsItem::setupHandles()
@@ -240,67 +274,67 @@ void I_SquarishGraphicsItem::setupHandles()
     QPoint l_HandleCoordinates;
 
     // Top left handle
-    l_HandleCoordinates.setX(this->getPos().x() - (m_Width/2));
-    l_HandleCoordinates.setY(this->getPos().y() - (m_Height/2));
+    l_HandleCoordinates.setX(this->getPos().x() - (m_Model->m_Width/2));
+    l_HandleCoordinates.setY(this->getPos().y() - (m_Model->m_Height/2));
     m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_TopLeft));
     this->addToGroup(m_Handles.last());
 
     // Top right
-    l_HandleCoordinates.setX(this->getPos().x() + (m_Width/2));
-    l_HandleCoordinates.setY(this->getPos().y() - (m_Height/2));
+    l_HandleCoordinates.setX(this->getPos().x() + (m_Model->m_Width/2));
+    l_HandleCoordinates.setY(this->getPos().y() - (m_Model->m_Height/2));
     m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_TopRight));
     this->addToGroup(m_Handles.last());
 
     // Bot left
-    l_HandleCoordinates.setX(this->getPos().x() - (m_Width/2));
-    l_HandleCoordinates.setY(this->getPos().y() + (m_Height/2));
+    l_HandleCoordinates.setX(this->getPos().x() - (m_Model->m_Width/2));
+    l_HandleCoordinates.setY(this->getPos().y() + (m_Model->m_Height/2));
     m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_BotLeft));
     this->addToGroup(m_Handles.last());
 
     // Bot right
-    l_HandleCoordinates.setX(this->getPos().x() + (m_Width/2));
-    l_HandleCoordinates.setY(this->getPos().y() + (m_Height/2));
+    l_HandleCoordinates.setX(this->getPos().x() + (m_Model->m_Width/2));
+    l_HandleCoordinates.setY(this->getPos().y() + (m_Model->m_Height/2));
     m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_BotRight));
     this->addToGroup(m_Handles.last());
 
     // Set handles along state width
     for( unsigned short i_wHandles = MIN_DIST_BETWEEN_HANDLES;
-         i_wHandles < m_Width; i_wHandles+= MIN_DIST_BETWEEN_HANDLES )
+         i_wHandles < m_Model->m_Width; i_wHandles+= MIN_DIST_BETWEEN_HANDLES )
     {
         // Top intermediate handles
-        l_HandleCoordinates.setX(this->getPos().x() - (m_Width/2) + i_wHandles);
-        l_HandleCoordinates.setY(this->getPos().y() - (m_Height/2));
+        l_HandleCoordinates.setX(this->getPos().x() - (m_Model->m_Width/2) + i_wHandles);
+        l_HandleCoordinates.setY(this->getPos().y() - (m_Model->m_Height/2));
         m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Top));
         this->addToGroup(m_Handles.last());
     }
 
     for( unsigned short i_wHandles = MIN_DIST_BETWEEN_HANDLES;
-         i_wHandles < m_Width; i_wHandles+= MIN_DIST_BETWEEN_HANDLES )
+         i_wHandles < m_Model->m_Width; i_wHandles+= MIN_DIST_BETWEEN_HANDLES )
     {
         // Bot intermediate handles
-        l_HandleCoordinates.setX(this->getPos().x() - (m_Width/2) + i_wHandles);
-        l_HandleCoordinates.setY(this->getPos().y() + (m_Height/2));
+        l_HandleCoordinates.setX(this->getPos().x() - (m_Model->m_Width/2) + i_wHandles);
+        l_HandleCoordinates.setY(this->getPos().y() + (m_Model->m_Height/2));
         m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Bottom));
         this->addToGroup(m_Handles.last());
     }
 
     // Set handles along state height
     for( unsigned short i_hHandles = MIN_DIST_BETWEEN_HANDLES;
-         i_hHandles < m_Height; i_hHandles+=MIN_DIST_BETWEEN_HANDLES )
+         i_hHandles < m_Model->m_Height; i_hHandles+=MIN_DIST_BETWEEN_HANDLES )
     {
         // Left intermediate handles
-        l_HandleCoordinates.setX(this->getPos().x() - (m_Width/2));
-        l_HandleCoordinates.setY(this->getPos().y() - (m_Height/2) + i_hHandles);
+        l_HandleCoordinates.setX(this->getPos().x() - (m_Model->m_Width/2));
+        l_HandleCoordinates.setY(this->getPos().y() - (m_Model->m_Height/2) + i_hHandles);
         m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Left));
         this->addToGroup(m_Handles.last());
     }
 
     for( unsigned short i_hHandles = MIN_DIST_BETWEEN_HANDLES;
-         i_hHandles < m_Height; i_hHandles+=MIN_DIST_BETWEEN_HANDLES )
+         i_hHandles < m_Model->m_Height; i_hHandles+=MIN_DIST_BETWEEN_HANDLES )
     {
         // Right intermediate handles
-        l_HandleCoordinates.setX(this->getPos().x() + (m_Width/2));
-        l_HandleCoordinates.setY(this->getPos().y() - (m_Height/2) + i_hHandles);
+        l_HandleCoordinates.setX(this->getPos().x() + (m_Model->m_Width/2));
+        l_HandleCoordinates.setY(this->getPos().y() - (m_Model->m_Height/2) + i_hHandles);
         m_Handles.append(new HandleGraphicsItem(l_HandleCoordinates, eConnectionDirection_Right));
         this->addToGroup(m_Handles.last());
     }
@@ -316,19 +350,19 @@ void I_SquarishGraphicsItem::deleteHandles()
     m_Handles.clear();
 }
 
-const QList<HandleGraphicsItem*>& I_SquarishGraphicsItem::getConnectableHandles() const
+QList<I_ConnectionHandle*> I_SquarishGraphicsItem::getConnectableHandles() const
 {
-    return m_Handles;
+    return QList<I_ConnectionHandle*>(m_Handles.begin(), m_Handles.end());
 }
 QRect I_SquarishGraphicsItem::getCollisionRectangle() const
 {
-    return QRect(this->getPos().x() - (m_Width/2),
-                 this->getPos().y() - (m_Height/2),
-                 m_Width, m_Height);
+    return QRect(this->getPos().x() - (m_Model->m_Width/2),
+                 this->getPos().y() - (m_Model->m_Height/2),
+                 m_Model->m_Width, m_Model->m_Height);
 }
 QString I_SquarishGraphicsItem::getConnectableName() const
 {
-    return m_Name;
+    return m_Model->m_Name;
 }
 
 void I_SquarishGraphicsItem::select()
@@ -348,24 +382,24 @@ void I_SquarishGraphicsItem::select(QPoint p_Pos)
     }
 
     QPoint l_Pos = this->getPos();
-    l_Pos.setX(l_Pos.x() - (m_Width/2));
-    l_Pos.setY(l_Pos.y() - (m_Height/2));
+    l_Pos.setX(l_Pos.x() - (m_Model->m_Width/2));
+    l_Pos.setY(l_Pos.y() - (m_Model->m_Height/2));
 
     // Virtual selection corners
     if( (p_Pos.x() > l_Pos.x()) &&
             (p_Pos.x() < (l_Pos.x() + SQUARE_CORNERS_SELECTION_THICKNESS)) &&
             (p_Pos.y() > (l_Pos.y() + SQUARE_CORNERS_SELECTION_THICKNESS)) &&
-            (p_Pos.y() < (l_Pos.y() + m_Height - SQUARE_CORNERS_SELECTION_THICKNESS)) )
+            (p_Pos.y() < (l_Pos.y() + m_Model->m_Height - SQUARE_CORNERS_SELECTION_THICKNESS)) )
     {
         // Left
         m_SelectedHandlesDirection = eConnectionDirection_Left;
         m_LeftDoubleArrow->setVisible(true);
         l_found = true;
     }
-    else if( (p_Pos.x() > (l_Pos.x() + m_Width - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
-             (p_Pos.x() < (l_Pos.x() + m_Width)) &&
+    else if( (p_Pos.x() > (l_Pos.x() + m_Model->m_Width - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
+             (p_Pos.x() < (l_Pos.x() + m_Model->m_Width)) &&
              (p_Pos.y() > (l_Pos.y() + SQUARE_CORNERS_SELECTION_THICKNESS)) &&
-             (p_Pos.y() < (l_Pos.y() + m_Height - SQUARE_CORNERS_SELECTION_THICKNESS)) )
+             (p_Pos.y() < (l_Pos.y() + m_Model->m_Height - SQUARE_CORNERS_SELECTION_THICKNESS)) )
     {
         // Right
         m_SelectedHandlesDirection = eConnectionDirection_Right;
@@ -373,7 +407,7 @@ void I_SquarishGraphicsItem::select(QPoint p_Pos)
         l_found = true;
     }
     else if( (p_Pos.x() > (l_Pos.x() + SQUARE_CORNERS_SELECTION_THICKNESS)) &&
-              (p_Pos.x() < (l_Pos.x() + m_Width - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
+              (p_Pos.x() < (l_Pos.x() + m_Model->m_Width - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
               (p_Pos.y() > l_Pos.y()) &&
               (p_Pos.y() < (l_Pos.y() + SQUARE_CORNERS_SELECTION_THICKNESS)) )
     {
@@ -383,9 +417,9 @@ void I_SquarishGraphicsItem::select(QPoint p_Pos)
         l_found = true;
     }
     else if( (p_Pos.x() > (l_Pos.x() + SQUARE_CORNERS_SELECTION_THICKNESS)) &&
-              (p_Pos.x() < (l_Pos.x() + m_Width - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
-              (p_Pos.y() > (l_Pos.y() + m_Height - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
-              (p_Pos.y() < (l_Pos.y() + m_Height)) )
+              (p_Pos.x() < (l_Pos.x() + m_Model->m_Width - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
+              (p_Pos.y() > (l_Pos.y() + m_Model->m_Height - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
+              (p_Pos.y() < (l_Pos.y() + m_Model->m_Height)) )
     {
         // Bottom
         m_SelectedHandlesDirection = eConnectionDirection_Bottom;
@@ -403,8 +437,8 @@ void I_SquarishGraphicsItem::select(QPoint p_Pos)
         m_LeftDoubleArrow->setVisible(true);
         l_found = true;
     }
-    else if( (p_Pos.x() > (l_Pos.x() + m_Width - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
-             (p_Pos.x() < (l_Pos.x() + m_Width)) &&
+    else if( (p_Pos.x() > (l_Pos.x() + m_Model->m_Width - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
+             (p_Pos.x() < (l_Pos.x() + m_Model->m_Width)) &&
              (p_Pos.y() > l_Pos.y()) &&
              (p_Pos.y() < (l_Pos.y() + SQUARE_CORNERS_SELECTION_THICKNESS)) )
     {
@@ -416,8 +450,8 @@ void I_SquarishGraphicsItem::select(QPoint p_Pos)
     }
     else if( (p_Pos.x() > l_Pos.x()) &&
              (p_Pos.x() < (l_Pos.x() + SQUARE_CORNERS_SELECTION_THICKNESS)) &&
-              (p_Pos.y() > (l_Pos.y() + m_Height - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
-              (p_Pos.y() < (l_Pos.y() + m_Height)) )
+              (p_Pos.y() > (l_Pos.y() + m_Model->m_Height - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
+              (p_Pos.y() < (l_Pos.y() + m_Model->m_Height)) )
     {
         // Bot Left
         m_SelectedHandlesDirection = eConnectionDirection_BotLeft;
@@ -425,10 +459,10 @@ void I_SquarishGraphicsItem::select(QPoint p_Pos)
         m_LeftDoubleArrow->setVisible(true);
         l_found = true;
     }
-    else if( (p_Pos.x() > (l_Pos.x() + m_Width - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
-             (p_Pos.x() < (l_Pos.x() + m_Width)) &&
-              (p_Pos.y() > (l_Pos.y() + m_Height - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
-              (p_Pos.y() < (l_Pos.y() + m_Height)) )
+    else if( (p_Pos.x() > (l_Pos.x() + m_Model->m_Width - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
+             (p_Pos.x() < (l_Pos.x() + m_Model->m_Width)) &&
+              (p_Pos.y() > (l_Pos.y() + m_Model->m_Height - SQUARE_CORNERS_SELECTION_THICKNESS)) &&
+              (p_Pos.y() < (l_Pos.y() + m_Model->m_Height)) )
     {
         // Bottom Right
         m_SelectedHandlesDirection = eConnectionDirection_BotRight;
@@ -588,58 +622,59 @@ void I_SquarishGraphicsItem::translateTo(const QPoint& p_Pos)
 void I_SquarishGraphicsItem::resizeTo(const QPoint& p_Pos)
 {
     QPoint l_TopLeftPos;
-    l_TopLeftPos.setX(this->getPos().x() - (m_Width/2));
-    l_TopLeftPos.setY(this->getPos().y() - (m_Height/2));
+    l_TopLeftPos.setX(this->getPos().x() - (m_Model->m_Width/2));
+    l_TopLeftPos.setY(this->getPos().y() - (m_Model->m_Height/2));
     QPoint l_BotRightPos;
-    l_BotRightPos.setX(this->getPos().x() + (m_Width/2));
-    l_BotRightPos.setY(this->getPos().y() + (m_Height/2));
+    l_BotRightPos.setX(this->getPos().x() + (m_Model->m_Width/2));
+    l_BotRightPos.setY(this->getPos().y() + (m_Model->m_Height/2));
 
     // Depending on the direction of the selected handle, resize in different directions
+    // A side cannot go beyond the opposite one
     switch(m_SelectedHandlesDirection)
     {
     case eConnectionDirection_Left:
     {
         // Modifies size and position
-        l_TopLeftPos.setX(p_Pos.x());
+        l_TopLeftPos.setX(qMin(p_Pos.x(), l_BotRightPos.x() - SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_Right:
     {
-        l_BotRightPos.setX(p_Pos.x());
+        l_BotRightPos.setX(qMax(p_Pos.x(), l_TopLeftPos.x() + SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_Top:
     {
-        l_TopLeftPos.setY(p_Pos.y());
+        l_TopLeftPos.setY(qMin(p_Pos.y(), l_BotRightPos.y() - SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_Bottom:
     {
-        l_BotRightPos.setY(p_Pos.y());
+        l_BotRightPos.setY(qMax(p_Pos.y(), l_TopLeftPos.y() + SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_TopLeft:
     {
-        l_TopLeftPos.setX(p_Pos.x());
-        l_TopLeftPos.setY(p_Pos.y());
+        l_TopLeftPos.setX(qMin(p_Pos.x(), l_BotRightPos.x() - SQUARE_MIN_SIZE));
+        l_TopLeftPos.setY(qMin(p_Pos.y(), l_BotRightPos.y() - SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_TopRight:
     {
-        l_TopLeftPos.setY(p_Pos.y());
-        l_BotRightPos.setX(p_Pos.x());
+        l_TopLeftPos.setY(qMin(p_Pos.y(), l_BotRightPos.y() - SQUARE_MIN_SIZE));
+        l_BotRightPos.setX(qMax(p_Pos.x(), l_TopLeftPos.x() + SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_BotLeft:
     {
-        l_BotRightPos.setY(p_Pos.y());
-        l_TopLeftPos.setX(p_Pos.x());
+        l_BotRightPos.setY(qMax(p_Pos.y(), l_TopLeftPos.y() + SQUARE_MIN_SIZE));
+        l_TopLeftPos.setX(qMin(p_Pos.x(), l_BotRightPos.x() - SQUARE_MIN_SIZE));
         break;
     }
     case eConnectionDirection_BotRight:
     {
-        l_BotRightPos.setX(p_Pos.x());
-        l_BotRightPos.setY(p_Pos.y());
+        l_BotRightPos.setX(qMax(p_Pos.x(), l_TopLeftPos.x() + SQUARE_MIN_SIZE));
+        l_BotRightPos.setY(qMax(p_Pos.y(), l_TopLeftPos.y() + SQUARE_MIN_SIZE));
         break;
     }
     default:
@@ -658,27 +693,17 @@ void I_SquarishGraphicsItem::resizeTo(const QPoint& p_Pos)
 
 void I_SquarishGraphicsItem::resizeToContain(QRect p_Rect)
 {
-    QPoint l_Pos = this->getPos();
-    l_Pos.setX(l_Pos.x() - (m_Width/2));
-    l_Pos.setY(l_Pos.y() - (m_Height/2));
+    const QRect l_Before = this->getCollisionRectangle();
+    // Only grows, and only on the sides which need it
+    const QRect l_After = l_Before.united(p_Rect.adjusted(-SQUARE_CLEARANCE, -SQUARE_CLEARANCE,
+                                                          SQUARE_CLEARANCE, SQUARE_CLEARANCE));
 
-    if( l_Pos.x() > (p_Rect.left() - SQUARE_CLEARANCE) )
+    if( l_After != l_Before )
     {
-        this->setWidth(m_Width + (l_Pos.x() - p_Rect.left() + SQUARE_CLEARANCE));
-        l_Pos.setX(p_Rect.left() - SQUARE_CLEARANCE);
-    }
-    if( l_Pos.y() > (p_Rect.top() - SQUARE_CLEARANCE) )
-    {
-        this->setWidth(m_Height + (l_Pos.y() - p_Rect.top() + SQUARE_CLEARANCE));
-        l_Pos.setY(p_Rect.top() - SQUARE_CLEARANCE);
-    }
-    if( (l_Pos.x() + m_Width) < (p_Rect.right() + SQUARE_CLEARANCE) )
-    {
-        this->setWidth(p_Rect.right() + SQUARE_CLEARANCE - l_Pos.x());
-    }
-    if( (l_Pos.y() + m_Height) < (p_Rect.bottom() + SQUARE_CLEARANCE) )
-    {
-        this->setHeight(p_Rect.bottom() + SQUARE_CLEARANCE - l_Pos.y());
+        this->setWidth(l_After.width());
+        this->setHeight(l_After.height());
+        // The content is already at the right place
+        this->setPosWithoutChildren(QPoint(l_After.left() + (m_Model->m_Width/2), l_After.top() + (m_Model->m_Height/2)));
     }
 
     this->refreshDisplay();
@@ -686,56 +711,26 @@ void I_SquarishGraphicsItem::resizeToContain(QRect p_Rect)
 
 void I_SquarishGraphicsItem::resizeToFitContent()
 {
-    unsigned int l_minX = 0U;
-    unsigned int l_minY = 0U;
-    unsigned int l_maxX = 0U;
-    unsigned int l_maxY = 0U;
+    QRect l_Content;
 
     QList<I_Selectable*> l_Selectables = this->getAllSelectables();
     for( unsigned int i_sel = 0U; i_sel < l_Selectables.count(); i_sel++ )
     {
-        QRect l_BoundingRect = l_Selectables[i_sel]->getCollisionRectangle();
-        if((l_minX > l_BoundingRect.left()) || (0U == i_sel))
-        {
-            l_minX = l_BoundingRect.left();
-        }
-        if((l_minY > l_BoundingRect.top()) || (0U == i_sel))
-        {
-            l_minY = l_BoundingRect.top();
-        }
-        if((l_maxX < l_BoundingRect.right()) || (0U == i_sel))
-        {
-            l_maxX = l_BoundingRect.right();
-        }
-        if((l_maxY < l_BoundingRect.bottom()) || (0U == i_sel))
-        {
-            l_maxY = l_BoundingRect.bottom();
-        }
+        l_Content = l_Content.united(l_Selectables[i_sel]->getCollisionRectangle());
     }
 
-    resizeToContain(QRect(l_minX, l_minY, l_maxX - l_minX, l_maxY - l_minY));
-}
-
-QJsonObject I_SquarishGraphicsItem::toJson() const
-{
-    QJsonObject l_MyJson = I_ContainerGraphicsItem::toJson();
-
-    l_MyJson.insert("Name", this->getName());
-    l_MyJson.insert("Width", this->getWidth());
-    l_MyJson.insert("Height", this->getHeight());
-    l_MyJson.insert("Color", this->getColorName());
-
-    return l_MyJson;
+    if( !l_Content.isNull() )
+    {
+        this->resizeToContain(l_Content);
+    }
 }
 
 void I_SquarishGraphicsItem::fromJson(const QJsonObject& p_Json)
 {
     I_ContainerGraphicsItem::fromJson(p_Json);
 
-    this->setName(p_Json.find("Name")->toString());
-    this->setWidth(p_Json.find("Width")->toInt());
-    this->setHeight(p_Json.find("Height")->toInt());
-    this->setColor(QColor(p_Json.find("Color")->toString()));
+    m_NameGraphicsItem->setPlainText(m_Model->m_Name);
+    this->displayModelColor();
 }
 
 void I_SquarishGraphicsItem::setPlan(unsigned short p_Plan)

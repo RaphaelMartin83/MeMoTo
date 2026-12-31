@@ -2,7 +2,7 @@
 #define I_CONFIGURABLE_H
 
 #include <Engine/I_ConfigurationContent.h>
-#include <CommonGraphics/ConfigWidget.h>
+#include <Engine/I_ConfigurationDisplayer.h>
 
 class I_Configurable
 {
@@ -18,7 +18,7 @@ private:
 public:
     ~I_Configurable()
     {
-        ConfigWidget::close();
+        I_ConfigurationDisplayer::close();
     }
     template <typename SPECIALIZED_CONFIGURATION> SPECIALIZED_CONFIGURATION& getConfig()
     {
@@ -39,7 +39,7 @@ public:
     {
         if( nullptr != m_ConfigContent)
         {
-            ConfigWidget::close();
+            I_ConfigurationDisplayer::close();
 
             m_ConfigContent->close();
         }

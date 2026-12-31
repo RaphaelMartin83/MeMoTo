@@ -11,6 +11,8 @@
 
 #include <ConfigurationContexts/StateConfiguration.h>
 
+#include <Model/StateModel.h>
+
 static const unsigned short DEFAULT_STATE_WIDTH =
         static_cast<unsigned short>(GridReferential::getGridDistance(160U));
 static const unsigned short DEFAULT_STATE_HEIGHT =
@@ -40,6 +42,10 @@ public:
     void setStereotype(const QString& p_Stereotype);
     const QString& getStereotype() const;
 
+    // Line by line
+    void setDescription(const QStringList& p_Description);
+    const QStringList& getDescription() const;
+
     // I_Connectable
     QString getConnectableType() const;
 
@@ -56,7 +62,6 @@ public:
     void applyConfiguration();
 
     // I_Serializable overrides
-    virtual QJsonObject toJson() const;
     void fromJson(const QJsonObject& p_Json);
     QString getSerializableName() const;
 
@@ -69,10 +74,10 @@ private:
     QGraphicsTextItem* m_EntryActionGraphicsItem;
     QGraphicsTextItem* m_ExitActionGraphicsItem;
     QGraphicsTextItem* m_StereotypeGraphicsItem;
+    QGraphicsTextItem* m_DescriptionGraphicsItem;
 
-    QString m_EntryAction;
-    QString m_ExitAction;
-    QString m_Stereotype;
+    // Belongs to I_GraphicsItem
+    StateModel* m_Model;
 };
 
 #endif // STATEGRAPHICSITEM_H

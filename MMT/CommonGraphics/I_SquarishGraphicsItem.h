@@ -8,12 +8,14 @@
 #include <QPoint>
 
 #include <Engine/I_ContainerGraphicsItem.h>
-#include <Engine/ConnectionDefinitions.h>
+#include <Model/ConnectionDefinitions.h>
 #include <Engine/GridReferential.h>
 
 #include <CommonGraphics/GraphicsRoundedRectItem.h>
 #include <CommonGraphics/HandleGraphicsItem.h>
 #include <CommonGraphics/DoubleArrowGraphicsItem.h>
+
+#include <Model/BoxModel.h>
 
 static const unsigned short DEFAULT_SQUARE_WIDTH =
         static_cast<unsigned short>(GridReferential::getGridDistance(140U));
@@ -26,8 +28,9 @@ class I_SquarishGraphicsItem:
 public:
     I_SquarishGraphicsItem(const QPoint& p_Pos, const QString& p_Name,
                             unsigned short p_Width = DEFAULT_SQUARE_WIDTH,
-                            unsigned short p_Height = DEFAULT_SQUARE_HEIGHT);
-    I_SquarishGraphicsItem(const QJsonObject& p_JSon);
+                            unsigned short p_Height = DEFAULT_SQUARE_HEIGHT,
+                            BoxModel* p_Model = nullptr);
+    I_SquarishGraphicsItem(const QJsonObject& p_JSon, BoxModel* p_Model = nullptr);
     ~I_SquarishGraphicsItem();
 
     // I'm a graphic class after all
@@ -69,23 +72,30 @@ public:
 
     // I_Connectable
     // NOTE: getConnectableType is not implemented because this object shall not be used
-    const QList<HandleGraphicsItem*>& getConnectableHandles() const;
+    QList<I_ConnectionHandle*> getConnectableHandles() const;
     QRect getCollisionRectangle() const;
     virtual QString getConnectableName() const;
 
     // I_Serializable
-    QJsonObject toJson() const;
     void fromJson(const QJsonObject& p_Json);
 
     // I_GraphicsItem overrides
     virtual void setPlan(unsigned short p_Plan);
 
+protected:
+    // Only has a dashed border: no name and no color
+    void displayAsFrame();
+    // Displayed when no color has been chosen
+    void setDefaultColor(const QColor& p_Color);
+
 private:
-    // Square
-    QString m_Name;
-    QPoint m_Pos;
-    unsigned short m_Width;
-    unsigned short m_Height;
+    void displayModelColor();
+
+    // Belongs to I_GraphicsItem
+    BoxModel* m_Model;
+
+    QColor m_DefaultColor;
+    bool m_isFrame = false;
 
     // Basic graphics
     GraphicsRoundedRectItem* m_Rect;
@@ -101,9 +111,9 @@ private:
 
     // Selection mecanisms
     bool m_isFullySelected = false;
-    eConnectDirection m_SelectedHandlesDirection;
-    HandleGraphicsItem* m_SelectedHandleForConnectionFrom;
-    HandleGraphicsItem* m_SelectedHandleForConnectionTo;
+    eConnectDirection m_SelectedHandlesDirection = eConnectionDirection_None;
+    HandleGraphicsItem* m_SelectedHandleForConnectionFrom = nullptr;
+    HandleGraphicsItem* m_SelectedHandleForConnectionTo = nullptr;
 };
 
 #endif // I_SQUARISHGRAPHICSITEM_H

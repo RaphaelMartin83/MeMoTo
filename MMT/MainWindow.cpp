@@ -2,10 +2,13 @@
 #include <QKeyEvent>
 #include <QJsonObject>
 #include <QFile>
+#include <QFileInfo>
 #include <QDir>
 #include <QStandardPaths>
+#include <QScrollBar>
 #include <QMimeData>
 
+#include <Engine/ErrorDisplayer.h>
 #include <Engine/DiagramGraphicsView.h>
 #include <Engine/InstanceLauncher.h>
 #include <Engine/I_FileManager.h>
@@ -15,7 +18,9 @@
 #include <ConfigurationContexts/SaveFileConfiguration.h>
 #include <ConfigurationContexts/LoadFileConfiguration.h>
 #include <ConfigurationContexts/CloseWithoutSavingConfiguration.h>
-#include <ConfigurationContexts/PrintImageConfiguration.h>
+#include <ConfigurationContexts/ExportConfiguration.h>
+#include <ConfigurationContexts/ImportConfiguration.h>
+#include <ConfigurationContexts/FindConfiguration.h>
 
 #include <Sharing/SharingManager.h>
 
@@ -23,13 +28,16 @@
 #include <DiagramScenes/ClassDiagramScene.h>
 
 #include "MainWindow.h"
+#include "MeMoToApplication.h"
 
 static const char* s_ProgramName = "MeMoTo";
 
 static SaveFileConfiguration* s_SaveFileConfiguration = nullptr;
 static LoadFileConfiguration* s_LoadFileConfiguration = nullptr;
 static CloseWithoutSavingConfiguration* s_CloseConfiguration = nullptr;
-static PrintImageConfiguration* s_PrintImageConfiguration = nullptr;
+static ExportConfiguration* s_ExportConfiguration = nullptr;
+static ImportConfiguration* s_ImportConfiguration = nullptr;
+static FindConfiguration* s_FindConfiguration = nullptr;
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -58,11 +66,21 @@ MainWindow::~MainWindow()
     ConfigWidget::deleteInstance();
 }
 
-void MainWindow::dragMoveEnent(QDragMoveEvent* event)
+QString MainWindow::getDraggedFile(const QMimeData* p_Data)
 {
-    static const QRegularExpression regexp = QRegularExpression("*.memoto");
-    if(event->mimeData()->urls().size() != 1 &&
-        !event->mimeData()->urls().first().path().contains(regexp))
+    const QList<QUrl> l_URLs = p_Data->urls();
+    if( 1 != l_URLs.count() )
+    {
+        return QString();
+    }
+
+    const QString l_Path = l_URLs.first().toLocalFile();
+    return l_Path.endsWith(MeMoToApplication::FileExtension(), Qt::CaseInsensitive) ? l_Path : QString();
+}
+
+void MainWindow::dragMoveEvent(QDragMoveEvent* event)
+{
+    if( MainWindow::getDraggedFile(event->mimeData()).isEmpty() )
     {
         return;
     }
@@ -70,9 +88,7 @@ void MainWindow::dragMoveEnent(QDragMoveEvent* event)
 }
 void MainWindow::dragEnterEvent(QDragEnterEvent* event)
 {
-    static const QRegularExpression regexp = QRegularExpression("*.memoto");
-    if(event->mimeData()->urls().size() != 1 &&
-        !event->mimeData()->urls().first().path().contains(regexp))
+    if( MainWindow::getDraggedFile(event->mimeData()).isEmpty() )
     {
         return;
     }
@@ -85,16 +101,15 @@ void MainWindow::dragLeaveEvent(QDragLeaveEvent* event)
 }
 void MainWindow::dropEvent(QDropEvent* event)
 {
-    static const QRegularExpression regexp = QRegularExpression("*.memoto");
-    if(event->mimeData()->urls().size() != 1 &&
-        !event->mimeData()->urls().first().path().contains(regexp))
+    const QString path = MainWindow::getDraggedFile(event->mimeData());
+    if( path.isEmpty() )
     {
         return;
     }
 
     this->hideDropView();
-    QString path = event->mimeData()->urls().first().path();
-    if(m_isControlBeingPressed)
+    // The key may have been pressed while another application had the focus
+    if( m_isControlBeingPressed || (event->modifiers() & Qt::ControlModifier) )
     {
         this->fileSelectedForLoading(path);
     }
@@ -130,11 +145,15 @@ void MainWindow::hideDropView()
 void MainWindow::fileSelectedForSaving(QString p_File)
 {
     Q_ASSERT(nullptr != m_FileManager);
+    const QString l_PreviousFile = m_FileManager->getFileName();
     m_FileManager->setFileName(p_File);
 
     ConfigWidget::close();
 
-    m_FileManager->saveDiagrams();
+    if( !m_FileManager->saveDiagrams() )
+    {
+        m_FileManager->setFileName(l_PreviousFile);
+    }
     this->updateTitle();
 }
 void MainWindow::fileSavingCanceled()
@@ -147,11 +166,16 @@ void MainWindow::fileSelectedForLoading(QString p_File)
     if( QFile(p_File).exists() )
     {
         Q_ASSERT(nullptr != m_FileManager);
+        const QString l_PreviousFile = m_FileManager->getFileName();
         m_FileManager->setFileName(p_File);
 
         ConfigWidget::close();
 
-        m_FileManager->loadDiagrams();
+        if( !m_FileManager->loadDiagrams() )
+        {
+            // Diagrams displayed still are the ones of the previous file
+            m_FileManager->setFileName(l_PreviousFile);
+        }
         this->updateTitle();
     }
 }
@@ -172,14 +196,40 @@ void MainWindow::closeAndDropChanges()
     m_Listener->closeAsked();
 }
 
-void MainWindow::imageSelectedForPrinting(QString p_File)
+void MainWindow::fileSelectedForExport(ExportFormat p_Format, QString p_File)
 {
-    Q_ASSERT(nullptr != m_FileManager);
-    m_Diagrams[m_CurrentDiagramID]->printPressed(p_File);
+    // Closed first: there may be an error to display
+    ConfigWidget::close();
 
+    I_DiagramContainer* l_Diagram = this->getCurrentDiagram();
+    if( ExportFormat::MERMAID == p_Format )
+    {
+        l_Diagram->exportToMermaid(p_File);
+    }
+    else if( EXIT_SUCCESS != l_Diagram->printPressed(p_File) )
+    {
+        ErrorDisplayer::displayError("File not saved!", p_File + " could not be written");
+    }
+}
+void MainWindow::exportCanceled()
+{
     ConfigWidget::close();
 }
-void MainWindow::imagePrintingCanceled()
+
+void MainWindow::fileSelectedForImport(QString p_File)
+{
+    Q_ASSERT(nullptr != m_FileManager);
+    // Closed first: there may be an error to display
+    ConfigWidget::close();
+
+    const int l_diagram = m_FileManager->importMermaid(p_File);
+    if( -1 != l_diagram )
+    {
+        this->switchToContext(l_diagram);
+        this->updateTitle();
+    }
+}
+void MainWindow::importCanceled()
 {
     ConfigWidget::close();
 }
@@ -226,12 +276,10 @@ void MainWindow::saveAsMenuClicked()
 }
 void MainWindow::undoMenuClicked()
 {
-    m_Diagrams[m_CurrentDiagramID]->clearAll();
     m_Diagrams[m_CurrentDiagramID]->undo();
 }
 void MainWindow::redoMenuClicked()
 {
-    m_Diagrams[m_CurrentDiagramID]->clearAll();
     m_Diagrams[m_CurrentDiagramID]->redo();
 }
 void MainWindow::copyMenuClicked()
@@ -248,28 +296,40 @@ void MainWindow::shareMenuClicked()
 }
 void MainWindow::findMenuClicked()
 {
-    m_Diagrams[m_CurrentDiagramID]->find();
+    this->findPressed();
 }
-void MainWindow::printMenuClicked()
+void MainWindow::exportMenuClicked()
 {
     Q_ASSERT(nullptr != m_FileManager);
 
-    if( ("" != m_FileManager->getFileName()) )
+    // Open export configuration
+    if( nullptr == s_ExportConfiguration )
     {
-        m_FileManager->saveDiagrams();
+        s_ExportConfiguration = new ExportConfiguration();
+        s_ExportConfiguration->registerConfigListener(this);
     }
-    else
+
+    // Propose to write next to the file of the diagram
+    QString l_Name = this->getCurrentDiagram()->getDiagramString();
+    if( "" != m_FileManager->getFileName() )
     {
-        // Open save configuration
-        if( nullptr == s_SaveFileConfiguration )
-        {
-            s_PrintImageConfiguration = new PrintImageConfiguration();
-            s_PrintImageConfiguration->registerConfigListener(this);
-        }
-        s_PrintImageConfiguration->setFileName(
-            m_FileManager->getFileName() + this->getCurrentDiagram()->getDiagramString());
-        ConfigWidget::open(s_PrintImageConfiguration);
+        const QFileInfo l_FileInfo(m_FileManager->getFileName());
+        l_Name = l_FileInfo.completeBaseName() + l_Name;
+        s_ExportConfiguration->setPath(l_FileInfo.absolutePath());
     }
+    s_ExportConfiguration->setFileName(l_Name);
+    ConfigWidget::open(s_ExportConfiguration);
+}
+
+void MainWindow::importMenuClicked()
+{
+    // Open import configuration
+    if( nullptr == s_ImportConfiguration )
+    {
+        s_ImportConfiguration = new ImportConfiguration();
+        s_ImportConfiguration->registerConfigListener(this);
+    }
+    ConfigWidget::open(s_ImportConfiguration);
 }
 
 void MainWindow::closeEvent(QCloseEvent* p_event)
@@ -297,14 +357,18 @@ void MainWindow::initGUI(const QIcon& logo)
 
     m_PrevDiagButton = new QPushButton("<-");
     Q_ASSERT(nullptr != m_PrevDiagButton);
-    m_PrevDiagButton->setFixedWidth(47);
     m_NextDiagButton = new QPushButton("->");
     Q_ASSERT(nullptr != m_NextDiagButton);
-    m_NextDiagButton->setFixedWidth(47);
 
     m_ToolBoxView = new QGraphicsView();
     Q_ASSERT(nullptr != m_ToolBoxView);
-    m_ToolBoxView->setFixedWidth(100);
+    // The scroll bar must not hide the tools. Its width depends on the theme.
+    const int l_toolBoxWidth = 120 + m_ToolBoxView->verticalScrollBar()->sizeHint().width();
+    m_ToolBoxView->setFixedWidth(l_toolBoxWidth);
+    // Both buttons are as wide as the tools, with the space between them
+    const int l_buttonWidth = (l_toolBoxWidth - 6) / 2;
+    m_PrevDiagButton->setFixedWidth(l_buttonWidth);
+    m_NextDiagButton->setFixedWidth(l_buttonWidth);
     m_DiagramView = new DiagramGraphicsView();
     Q_ASSERT(nullptr != m_DiagramView);
     m_DiagramView->setMinimumWidth(700);
@@ -352,7 +416,8 @@ void MainWindow::initGUI(const QIcon& logo)
     l_ActionsListEdit.append(new QAction("Paste"));
     l_ActionsListEdit.append(new QAction("Share"));
     l_ActionsListEdit.append(new QAction("Find"));
-    l_ActionsListEdit.append(new QAction("Print"));;
+    l_ActionsListEdit.append(new QAction("Export..."));
+    l_ActionsListEdit.append(new QAction("Import mermaid..."));
     m_EditMenu->addActions(l_ActionsListEdit);
     m_MenuBar->addMenu(m_FileMenu);
     m_MenuBar->addMenu(m_EditMenu);
@@ -372,7 +437,8 @@ void MainWindow::initGUI(const QIcon& logo)
     connect(m_EditMenu->actions().at(3), &QAction::triggered, this, &MainWindow::pasteMenuClicked);
     connect(m_EditMenu->actions().at(4), &QAction::triggered, this, &MainWindow::shareMenuClicked);
     connect(m_EditMenu->actions().at(5), &QAction::triggered, this, &MainWindow::findMenuClicked);
-    connect(m_EditMenu->actions().at(6), &QAction::triggered, this, &MainWindow::printMenuClicked);
+    connect(m_EditMenu->actions().at(6), &QAction::triggered, this, &MainWindow::exportMenuClicked);
+    connect(m_EditMenu->actions().at(7), &QAction::triggered, this, &MainWindow::importMenuClicked);
 }
 void MainWindow::updateTitle()
 {
@@ -424,12 +490,29 @@ void MainWindow::switchToContext(unsigned short p_ContextID, bool p_Force)
 
         m_Diagrams[m_CurrentDiagramID]->showDiagram();
         m_ToolBoxView->setScene(m_Diagrams[m_CurrentDiagramID]->getToolBox());
+        this->showFirstTools();
 
         this->updateTitle();
     }
     else
     {
         // Do nothing :)
+    }
+}
+
+void MainWindow::showFirstTools()
+{
+    // The view is centered by default
+    m_ToolBoxView->verticalScrollBar()->setValue(m_ToolBoxView->verticalScrollBar()->minimum());
+}
+void MainWindow::showEvent(QShowEvent* p_Event)
+{
+    QMainWindow::showEvent(p_Event);
+
+    // The view has just been given its size, which centers it again. Not when the window is only restored.
+    if( (nullptr != m_ToolBoxView) && !p_Event->spontaneous() )
+    {
+        this->showFirstTools();
     }
 }
 
@@ -457,85 +540,29 @@ void MainWindow::keyPressEvent(QKeyEvent* p_Event)
         }
         break;
     case Qt::Key::Key_F1:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(0U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(0U);
-        }
-        break;
     case Qt::Key::Key_F2:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(1U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(1U);
-        }
-        break;
     case Qt::Key::Key_F3:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(2U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(2U);
-        }
-        break;
     case Qt::Key::Key_F4:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(3U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(3U);
-        }
-        break;
     case Qt::Key::Key_F5:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(4U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(4U);
-        }
-        break;
     case Qt::Key::Key_F6:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(5U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(5U);
-        }
-        break;
     case Qt::Key::Key_F7:
-        if( p_Event->modifiers() == Qt::AltModifier )
-        {
-            this->switchToContext(6U);
-        }
-        else
-        {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(6U);
-        }
-        break;
     case Qt::Key::Key_F8:
+    case Qt::Key::Key_F9:
+    case Qt::Key::Key_F10:
+    case Qt::Key::Key_F11:
+    case Qt::Key::Key_F12:
+    {
+        const unsigned short l_number = p_Event->key() - Qt::Key::Key_F1;
         if( p_Event->modifiers() == Qt::AltModifier )
         {
-            this->switchToContext(7U);
+            this->switchToContext(l_number);
         }
         else
         {
-            m_Diagrams[m_CurrentDiagramID]->selectToolByID(7U);
+            m_Diagrams[m_CurrentDiagramID]->selectToolByID(l_number);
         }
         break;
+    }
     case Qt::Key::Key_Delete:
         m_Diagrams[m_CurrentDiagramID]->deletePressed();
         break;
@@ -561,13 +588,13 @@ void MainWindow::keyPressEvent(QKeyEvent* p_Event)
     {
         this->loadPressed();
     }
-    else if( (p_Event->key() == Qt::Key_O) && (p_Event->modifiers() && Qt::ControlModifier) && (p_Event->modifiers() && Qt::ShiftModifier) )
+    else if( (p_Event->key() == Qt::Key_O) && (p_Event->modifiers() == (Qt::ControlModifier | Qt::ShiftModifier)) )
     {
         this->loadPressed(true);
     }
     else if( p_Event->matches(QKeySequence::Print) )
     {
-        this->printMenuClicked();
+        this->exportMenuClicked();
     }
     else if( p_Event->matches(QKeySequence::Copy) )
     {
@@ -579,17 +606,15 @@ void MainWindow::keyPressEvent(QKeyEvent* p_Event)
     }
     else if( p_Event->matches(QKeySequence::Undo) )
     {
-        m_Diagrams[m_CurrentDiagramID]->clearAll();
         m_Diagrams[m_CurrentDiagramID]->undo();
     }
     else if( p_Event->matches(QKeySequence::Redo) )
     {
-        m_Diagrams[m_CurrentDiagramID]->clearAll();
         m_Diagrams[m_CurrentDiagramID]->redo();
     }
     else if( p_Event->matches(QKeySequence::Find) )
     {
-        m_Diagrams[m_CurrentDiagramID]->find();
+        this->findPressed();
     }
     else if( p_Event->matches(QKeySequence::New) )
     {
@@ -601,7 +626,7 @@ void MainWindow::keyPressEvent(QKeyEvent* p_Event)
     }
 }
 
-void MainWindow::keyReleasedEvent(QKeyEvent* p_Event)
+void MainWindow::keyReleaseEvent(QKeyEvent* p_Event)
 {
     switch(p_Event->key())
     {
@@ -611,6 +636,16 @@ void MainWindow::keyReleasedEvent(QKeyEvent* p_Event)
     default:
         break;
     }
+}
+
+void MainWindow::changeEvent(QEvent* p_Event)
+{
+    if( (QEvent::ActivationChange == p_Event->type()) && !this->isActiveWindow() )
+    {
+        // Another window will receive the release of the key
+        m_isControlBeingPressed = false;
+    }
+    QMainWindow::changeEvent(p_Event);
 }
 
 void MainWindow::savePressed(bool p_alwaysOpen)
@@ -632,6 +667,26 @@ void MainWindow::savePressed(bool p_alwaysOpen)
         s_SaveFileConfiguration->setFileName("MyClass");
         ConfigWidget::open(s_SaveFileConfiguration);
     }
+}
+
+void MainWindow::findPressed()
+{
+    I_DiagramContainer* l_Diagram = this->getCurrentDiagram();
+    if( l_Diagram->toJson().isEmpty() )
+    {
+        // Nothing to find
+        return;
+    }
+
+    if( nullptr == s_FindConfiguration )
+    {
+        s_FindConfiguration = new FindConfiguration();
+    }
+    s_FindConfiguration->registerConfigListener(l_Diagram);
+    s_FindConfiguration->setSelectableTypes(l_Diagram->getDiagramTypes());
+    s_FindConfiguration->updateOccurencesList();
+
+    ConfigWidget::open(s_FindConfiguration);
 }
 
 void MainWindow::loadPressed(bool p_alwaysOpen)

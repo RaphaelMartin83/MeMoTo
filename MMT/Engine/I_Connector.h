@@ -4,16 +4,18 @@
 #include "I_Connectable.h"
 #include "I_Selectable.h"
 
+#include <Model/ConnectorModel.h>
+
 class I_Connector: public I_Selectable
 {
 public:
-    I_Connector():
-        I_Selectable(QPoint())
+    I_Connector(ConnectorModel* p_Model = nullptr):
+        I_Selectable(QPoint(), false, (nullptr != p_Model) ? p_Model : new ConnectorModel())
     {
 
     }
-    I_Connector(const QJsonObject& p_Json):
-        I_Selectable(p_Json)
+    I_Connector(const QJsonObject& p_Json, ConnectorModel* p_Model = nullptr):
+        I_Selectable(p_Json, (nullptr != p_Model) ? p_Model : new ConnectorModel())
     {
 
     }

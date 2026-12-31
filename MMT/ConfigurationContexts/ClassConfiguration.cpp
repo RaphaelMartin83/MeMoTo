@@ -12,6 +12,10 @@ ClassConfiguration::ClassConfiguration()
     m_NameLabel->setFixedHeight(30);
     m_NameEdit = new ConfigLineEdit(static_cast<I_ConfigLineEditListener*>(this));
 
+    m_StereotypeLabel = new QLabel("Stereotype:");
+    m_StereotypeLabel->setFixedHeight(30);
+    m_StereotypeEdit = new ConfigLineEdit(static_cast<I_ConfigLineEditListener*>(this));
+
     m_ColorLabel = new QLabel("Color:");
     m_ColorSelection = new QComboBox();
     m_ColorSelection->addItems(QColor::colorNames());
@@ -37,6 +41,9 @@ ClassConfiguration::ClassConfiguration()
     unsigned short l_row = 0U;
     m_Layout->addWidget(m_NameLabel, l_row++, 0, 1, 1, Qt::Alignment());
     m_Layout->addWidget(m_NameEdit, l_row++, 0, 1, -1, Qt::Alignment());
+
+    m_Layout->addWidget(m_StereotypeLabel, l_row++, 0, 1, 1, Qt::Alignment());
+    m_Layout->addWidget(m_StereotypeEdit, l_row++, 0, 1, -1, Qt::Alignment());
 
     m_Layout->addWidget(m_ColorLabel, l_row++, 0, 1, 1, Qt::Alignment());
     m_Layout->addWidget(m_ColorSelection, l_row++, 0, 1, -1, Qt::Alignment());
@@ -76,6 +83,15 @@ QString ClassConfiguration::getName() const
 void ClassConfiguration::setName(const QString& p_Name)
 {
     m_NameEdit->setText(p_Name);
+}
+
+QString ClassConfiguration::getStereotype() const
+{
+    return m_StereotypeEdit->text();
+}
+void ClassConfiguration::setStereotype(const QString& p_Stereotype)
+{
+    m_StereotypeEdit->setText(p_Stereotype);
 }
 
 QList<QString> ClassConfiguration::getMethods() const
@@ -149,6 +165,11 @@ QColor ClassConfiguration::getColor() const
 }
 void ClassConfiguration::setColor(QString p_Color)
 {
+    // It may be a color without name
+    if( QColor(p_Color).isValid() && (-1 == m_ColorSelection->findText(p_Color)) )
+    {
+        m_ColorSelection->addItem(p_Color);
+    }
     m_ColorSelection->setCurrentText(p_Color);
 }
 
@@ -199,11 +220,15 @@ void ClassConfiguration::CancelPressed()
 void ClassConfiguration::methodsChanged()
 {
     // Check if an item has to be removed
-    for( unsigned short i_items=0U; i_items<m_MethodsList->count(); i_items++ )
+    for( unsigned short i_items=0U; i_items<m_MethodsList->count(); )
     {
         if( m_MethodsList->item(i_items)->text() == "" )
         {
             delete m_MethodsList->item(i_items);
+        }
+        else
+        {
+            i_items++;
         }
     }
 
@@ -222,11 +247,15 @@ void ClassConfiguration::methodsChanged()
 void ClassConfiguration::attributesChanged()
 {
     // Check if an item has to be removed
-    for( unsigned short i_items=0U; i_items<m_AttributesList->count(); i_items++ )
+    for( unsigned short i_items=0U; i_items<m_AttributesList->count(); )
     {
         if( m_AttributesList->item(i_items)->text() == "" )
         {
             delete m_AttributesList->item(i_items);
+        }
+        else
+        {
+            i_items++;
         }
     }
 

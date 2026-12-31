@@ -151,7 +151,7 @@ void SharingConfiguration::serverStartPressed()
 {
     if( (nullptr != m_Listener) )
     {
-        m_Listener->sharingSessionCreationSelected(m_PortEdit->value());
+        m_Listener->sharingSessionCreationSelected(m_PortEditServer->value());
     }
 }
 void SharingConfiguration::stopPressed()
@@ -163,5 +163,8 @@ void SharingConfiguration::stopPressed()
 }
 void SharingConfiguration::cancelPressed()
 {
-    m_Listener->sharingCanceled();
+    if( nullptr != m_Listener )
+    {
+        m_Listener->sharingCanceled();
+    }
 }

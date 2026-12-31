@@ -5,6 +5,8 @@
 #include <QGraphicsScene>
 #include <QGraphicsRectItem>
 #include <QGridLayout>
+#include <QLabel>
+#include <QMimeData>
 #include <QPushButton>
 #include <QMenuBar>
 #include <QSplitter>
@@ -16,14 +18,17 @@
 #include <Engine/I_SaveFileConfigurationListener.h>
 #include <Engine/I_LoadFileConfigurationListener.h>
 #include <Engine/I_CloseWithoutSavingConfigurationListener.h>
-#include <Engine/I_PrintImageConfigurationListener.h>
+#include <Engine/I_ExportConfigurationListener.h>
+#include <Engine/I_ImportConfigurationListener.h>
 #include <Engine/I_FileManager.h>
+
 
 class MainWindow : public QMainWindow,
         public I_SaveFileConfigurationListener,
         public I_LoadFileConfigurationListener,
         public I_CloseWithoutSavingConfigurationListener,
-        public I_PrintImageConfigurationListener
+        public I_ExportConfigurationListener,
+        public I_ImportConfigurationListener
 {
     Q_OBJECT
 
@@ -32,10 +37,10 @@ public:
     MainWindow(const char* argv, QWidget *parent = nullptr);
     ~MainWindow();
 
-    void dragMoveEnent(QDragMoveEvent* event);
-    void dragEnterEvent(QDragEnterEvent* event);
-    void dragLeaveEvent(QDragLeaveEvent* event);
-    void dropEvent(QDropEvent* event);
+    void dragMoveEvent(QDragMoveEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragLeaveEvent(QDragLeaveEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
 
     void show();
     void updateTitle();
@@ -53,20 +58,24 @@ public:
     void hideDropView();
 
     // I_SaveFileConfigurationListener
-    virtual void fileSelectedForSaving(QString p_File);
-    virtual void fileSavingCanceled();
+    virtual void fileSelectedForSaving(QString p_File) override;
+    virtual void fileSavingCanceled() override;
 
     // I_LoadFileConfigurationListener
-    void fileSelectedForLoading(QString p_File);
-    void fileLoadingCanceled();
+    void fileSelectedForLoading(QString p_File) override;
+    void fileLoadingCanceled() override;
 
     // I_CloseWithoutSavingConfigurationListener
-    void saveBeforeClosing();
-    void closeAndDropChanges();
+    void saveBeforeClosing() override;
+    void closeAndDropChanges() override;
 
-    // I_PrintImageConfigurationListener
-    void imageSelectedForPrinting(QString p_File);
-    void imagePrintingCanceled();
+    // I_ExportConfigurationListener
+    void fileSelectedForExport(ExportFormat p_Format, QString p_File) override;
+    void exportCanceled() override;
+
+    // I_ImportConfigurationListener
+    void fileSelectedForImport(QString p_File) override;
+    void importCanceled() override;
 
 private slots:
     void NextButtonPressed();
@@ -84,16 +93,24 @@ private slots:
     void pasteMenuClicked();
     void shareMenuClicked();
     void findMenuClicked();
-    void printMenuClicked();
+    void exportMenuClicked();
+    void importMenuClicked();
 
 public slots:
-    void closeEvent(QCloseEvent* p_event);
+    void closeEvent(QCloseEvent* p_event) override;
 
 private:
-    void keyPressEvent(QKeyEvent* p_Event);
-    void keyReleasedEvent(QKeyEvent* p_Event);
+    // Path of the diagram file being dragged, empty if it is anything else
+    static QString getDraggedFile(const QMimeData* p_Data);
+
+    void keyPressEvent(QKeyEvent* p_Event) override;
+    void keyReleaseEvent(QKeyEvent* p_Event) override;
+    void changeEvent(QEvent* p_Event) override;
+    void showEvent(QShowEvent* p_Event) override;
+    void showFirstTools();
     void savePressed(bool p_alwaysOpen=false);
     void loadPressed(bool p_alwaysOpen=false);
+    void findPressed();
 
     QLabel* m_DropFileLabel;
 

@@ -55,7 +55,7 @@ private:
 
     unsigned int m_Width = 200U;
 
-    I_DiagramContainer* m_Diagram;
+    I_DiagramContainer* m_Diagram = nullptr;
 };
 
 #endif // I_CONFIGURATIONCONTENT_H

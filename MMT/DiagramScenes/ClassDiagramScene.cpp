@@ -1,3 +1,6 @@
+#include <Mermaid/ClassMermaidExporter.h>
+#include <Mermaid/ClassMermaidImporter.h>
+
 #include "ClassDiagramScene.h"
 
 static const unsigned int s_ClassSceneSize = 100000U; // Square
@@ -12,11 +15,8 @@ ClassDiagramScene::ClassDiagramScene():
 // I_DiagramContainer
 I_ToolBox* ClassDiagramScene::getToolBox()
 {
-    static bool ls_isToolBoxCreated = false;
-
-    if( false == ls_isToolBoxCreated )
+    if( nullptr == m_ToolBox )
     {
-        ls_isToolBoxCreated = true;
         m_ToolBox = new ClassToolBoxScene();
         m_ToolBox->registerToolBoxListener(this);
     }
@@ -56,4 +56,12 @@ unsigned int ClassDiagramScene::getDiagramMaxWidth() const
 unsigned int ClassDiagramScene::getDiagramMaxHeight() const
 {
     return s_ClassSceneSize;
+}
+QString ClassDiagramScene::toMermaid() const
+{
+    return ClassMermaidExporter().toMermaid(this->getContentModel());
+}
+bool ClassDiagramScene::fromMermaid(const QString& p_Mermaid, DiagramModel& p_rModel, QStringList& p_rRemarks) const
+{
+    return ClassMermaidImporter().fromMermaid(p_Mermaid, p_rModel, p_rRemarks);
 }

@@ -253,26 +253,18 @@ public:
 
         return l_Ret;
     }
-    virtual QJsonObject toJson() const
+
+protected:
+    virtual void fillModel(DiagramModel& p_rModel) const
     {
-        QJsonObject l_MyJson = I_ConnectableContainer::toJson();
+        I_ConnectableContainer::fillModel(p_rModel);
 
-        for( unsigned int i_con = 0U; i_con < m_Containers.count(); i_con++ )
+        for( const I_ContainersContainer* i_container: m_Containers )
         {
-            I_ContainersContainer* l_CurrentSelectable = m_Containers[i_con];
-
-            QJsonObject::iterator l_ArrayFound = l_MyJson.find(l_CurrentSelectable->getSerializableName());
-            QJsonArray l_Array;
-            if( l_MyJson.end() != l_ArrayFound )
-            {
-                l_Array = l_ArrayFound->toArray();
-            }
-            QJsonObject l_CurrentObject = l_CurrentSelectable->toJson();
-            l_Array.append(l_CurrentSelectable->toJson());
-            l_MyJson.insert(l_CurrentSelectable->getSerializableName(), l_Array);
+            // Contained containers are always selectables
+            p_rModel.add(i_container->getSerializableName(),
+                         dynamic_cast<const I_Selectable*>(i_container)->shareModel());
         }
-
-        return l_MyJson;
     }
 
 private:

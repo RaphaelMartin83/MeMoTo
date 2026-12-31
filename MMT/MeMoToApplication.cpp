@@ -1,7 +1,9 @@
 #include <QCommandLineParser>
 #include <QFile>
 
+#include <Engine/ErrorDisplayer.h>
 #include <Engine/MeMoToLoader.h>
+#include <CommonGraphics/ConfigWidget.h>
 #include <Sharing/SharingManager.h>
 
 #include <DiagramScenes/ClassDiagramScene.h>
@@ -11,6 +13,8 @@
 
 QString MeMoToApplication::sm_DefaultDiagram("");
 QString MeMoToApplication::sm_OutputString("");
+QString MeMoToApplication::sm_MermaidOutput("");
+QStringList MeMoToApplication::sm_MermaidInputs;
 QString MeMoToApplication::sm_FocusOn("");
 quint32 MeMoToApplication::sm_Period(60000);
 QString MeMoToApplication::sm_ServerIP("");
@@ -42,15 +46,30 @@ MeMoToApplication::MeMoToApplication(int& argc, char** argv):
 
 int MeMoToApplication::exec()
 {
+    if( !isExportAsked() && !isServer() )
+    {
+        // Loading may have errors to display, before the window is created
+        ConfigWidget::getInstance();
+    }
+
     createDiagrams();
-    loadFileIfNeeded();
+    const bool l_isLoaded = loadFileIfNeeded();
+    const bool l_isImported = importMermaidIfNeeded();
 
-    // Each one of these methods will exit with their own error code
-    runPNGDumpIfAsked();
-    runAsServerIfAsked();
-    runAsGUI();
-
-    return 0;
+    if( isExportAsked() )
+    {
+        return (l_isLoaded && l_isImported) ? runExports() : EXIT_FAILURE;
+    }
+    if( isServer() )
+    {
+        return runAsServer();
+    }
+    if( !l_isLoaded && QFile::exists(m_FileName) )
+    {
+        // Saving must not overwrite a file which could not be read
+        m_FileName = "";
+    }
+    return runAsGUI();
 }
 
 QString MeMoToApplication::FileExtension()
@@ -60,6 +79,10 @@ QString MeMoToApplication::FileExtension()
 QString MeMoToApplication::SharedFileExtension()
 {
     return QString(".memos");
+}
+QString MeMoToApplication::MermaidFileExtension()
+{
+    return QString(".mmd");
 }
 
 bool MeMoToApplication::isServer()
@@ -106,6 +129,21 @@ unsigned short MeMoToApplication::getDefaultDiagramID()
 const QString& MeMoToApplication::getPNGToCreate()
 {
     return sm_OutputString;
+}
+
+const QString& MeMoToApplication::getMermaidToCreate()
+{
+    return sm_MermaidOutput;
+}
+
+bool MeMoToApplication::isExportAsked()
+{
+    return ("" != getPNGToCreate()) || ("" != getMermaidToCreate());
+}
+
+const QStringList& MeMoToApplication::getMermaidToImport()
+{
+    return sm_MermaidInputs;
 }
 
 const QString& MeMoToApplication::getServerIP()
@@ -165,7 +203,17 @@ void MeMoToApplication::setApplicationData(const QJsonObject& p_Data)
 void MeMoToApplication::diagramChanged()
 {
     m_hasChangesUnsaved = true;
-    sm_MW->updateTitle();
+    // There is none yet when a file is imported at startup
+    if( nullptr != sm_MW )
+    {
+        sm_MW->updateTitle();
+    }
+    SharingManager::getInstance().pushModifications();
+}
+
+void MeMoToApplication::diagramRestored()
+{
+    SharingManager::getInstance().pushModifications();
 }
 
 bool MeMoToApplication::hasChangesUnsaved() const
@@ -173,24 +221,32 @@ bool MeMoToApplication::hasChangesUnsaved() const
     return m_hasChangesUnsaved;
 }
 
-void MeMoToApplication::saveDiagrams()
+bool MeMoToApplication::saveDiagrams()
 {
     QJsonObject l_JSonGlobal;
     MeMoToApplication::getApplicationData(l_JSonGlobal);
 
     QFile l_File(m_FileName);
-    MeMoToLoader::saveToFile(l_File, l_JSonGlobal);
+    if( !MeMoToLoader::saveToFile(l_File, l_JSonGlobal) )
+    {
+        return false;
+    }
 
     m_hasChangesUnsaved = false;
 
     sm_MW->updateTitle();
+    return true;
 }
 
-void MeMoToApplication::loadDiagrams()
+bool MeMoToApplication::loadDiagrams()
 {
     QFile l_File(m_FileName);
 
-    QJsonObject l_JsonObject = MeMoToLoader::loadFromFile(l_File);
+    QJsonObject l_JsonObject;
+    if( !MeMoToLoader::loadFromFile(l_File, l_JsonObject) )
+    {
+        return false;
+    }
 
     setApplicationData(l_JsonObject);
 
@@ -202,6 +258,32 @@ void MeMoToApplication::loadDiagrams()
     }
 
     SharingManager::getInstance().pushModifications();
+    return true;
+}
+
+int MeMoToApplication::importMermaid(const QString& p_FileName)
+{
+    QByteArray l_Content;
+    if( !MeMoToLoader::loadFromFile(QFile(p_FileName), l_Content) )
+    {
+        return -1;
+    }
+
+    for( int i_diagram = 0; i_diagram < sm_Diagrams.count(); i_diagram++ )
+    {
+        QStringList l_Remarks;
+        if( sm_Diagrams[i_diagram]->importMermaid(QString::fromUtf8(l_Content), l_Remarks) )
+        {
+            if( !l_Remarks.isEmpty() )
+            {
+                ErrorDisplayer::displayError("Some lines are not fully imported", l_Remarks.join('\n'));
+            }
+            return i_diagram;
+        }
+    }
+
+    ErrorDisplayer::displayError("Not imported!", p_FileName + " is not a mermaid class diagram or state diagram");
+    return -1;
 }
 
 void MeMoToApplication::setFileName(const QString& p_FileName)
@@ -215,7 +297,20 @@ const QString& MeMoToApplication::getFileName() const
 
 void MeMoToApplication::displayModeFileUpdateTick()
 {
-    MeMoToApplication::loadDiagrams();
+    if( "" == m_MermaidFileName )
+    {
+        MeMoToApplication::loadDiagrams();
+        return;
+    }
+
+    // Importing adds to what is already there
+    QJsonObject l_Before;
+    MeMoToApplication::getApplicationData(l_Before);
+    MeMoToApplication::setApplicationData(QJsonObject());
+    if( -1 == importMermaid(m_MermaidFileName) )
+    {
+        MeMoToApplication::setApplicationData(l_Before);
+    }
 }
 
 void MeMoToApplication::closeAsked()
@@ -232,7 +327,7 @@ void MeMoToApplication::createAndHandleArguments()
     l_Parser.addVersionOption();
 
     // The file to open
-    l_Parser.addPositionalArgument("file", "File to open");
+    l_Parser.addPositionalArgument("file", "File to open. A mermaid file (" + MermaidFileExtension() + ") is imported, it will not be modified");
 
     // The options
     QCommandLineOption l_SvgOutputOption("output-svg",
@@ -240,6 +335,18 @@ void MeMoToApplication::createAndHandleArguments()
                                         "Output svg file",
                                         "");
     l_Parser.addOption(l_SvgOutputOption);
+
+    QCommandLineOption l_MermaidOutputOption("output-mermaid",
+                                             "MeMoTo will output a mermaid file from the given memoto file, use default-diagram option to output needed diagram",
+                                             "Output mermaid file",
+                                             "");
+    l_Parser.addOption(l_MermaidOutputOption);
+
+    QCommandLineOption l_MermaidInputOption("import-mermaid",
+                                            "MeMoTo will add the class diagram or the state diagram of the given mermaid file to the opened diagrams, and open on it. Can be used with the output options",
+                                            "Mermaid file to import",
+                                            "");
+    l_Parser.addOption(l_MermaidInputOption);
 
     QCommandLineOption l_DefaultDiagram("default-diagram",
                                         "MeMoTo will open on the given diagram, can be ClassDiagram or StateMachine",
@@ -266,7 +373,7 @@ void MeMoToApplication::createAndHandleArguments()
     QCommandLineOption l_ServerInterfaceOption("interface",
                                                "Mandatory if server is selected, will listen on the given IP address",
                                                "The IP address to listen to",
-                                               "IPAddress");
+                                               "");
     l_Parser.addOption(l_ServerInterfaceOption);
 
     QCommandLineOption l_ServerPortOption("port",
@@ -284,6 +391,7 @@ void MeMoToApplication::createAndHandleArguments()
 
     // Retrieve value arguments
     sm_OutputString = l_Parser.value(l_SvgOutputOption);
+    sm_MermaidOutput = l_Parser.value(l_MermaidOutputOption);
     sm_DefaultDiagram = l_Parser.value(l_DefaultDiagram);
     sm_FocusOn = l_Parser.value(l_FocusOption);
 
@@ -299,7 +407,19 @@ void MeMoToApplication::createAndHandleArguments()
     QStringList l_PositionalArguments = l_Parser.positionalArguments();
     if( l_PositionalArguments.count() >= 1 )
     {
-        m_FileName = l_PositionalArguments[0];
+        if( l_PositionalArguments[0].endsWith(MermaidFileExtension(), Qt::CaseInsensitive) )
+        {
+            m_MermaidFileName = l_PositionalArguments[0];
+            sm_MermaidInputs.append(m_MermaidFileName);
+        }
+        else
+        {
+            m_FileName = l_PositionalArguments[0];
+        }
+    }
+    if( "" != l_Parser.value(l_MermaidInputOption) )
+    {
+        sm_MermaidInputs.append(l_Parser.value(l_MermaidInputOption));
     }
 
     // Check if optionnal values have been given depending on context
@@ -308,8 +428,7 @@ void MeMoToApplication::createAndHandleArguments()
         if( "" == sm_ServerIP )
         {
             qCritical("\nWhen activating server or client option, an interface IP address is needed");
-            l_Parser.showHelp();
-            exit(-1);
+            l_Parser.showHelp(EXIT_FAILURE);
         }
     }
 
@@ -320,18 +439,33 @@ void MeMoToApplication::createAndHandleArguments()
         if(!l_isPeriodOK)
         {
             qCritical("Bad period given");
-            l_Parser.showHelp();
-            exit(-1);
+            l_Parser.showHelp(EXIT_FAILURE);
         }
     }
 }
 
-void MeMoToApplication::loadFileIfNeeded()
+bool MeMoToApplication::loadFileIfNeeded()
 {
-    if( "" != m_FileName )
+    return ("" == m_FileName) || loadDiagrams();
+}
+
+bool MeMoToApplication::importMermaidIfNeeded()
+{
+    bool l_Ret = true;
+    for( const QString& i_file: getMermaidToImport() )
     {
-        loadDiagrams();
+        const int l_diagram = importMermaid(i_file);
+        if( -1 == l_diagram )
+        {
+            l_Ret = false;
+        }
+        else
+        {
+            // What has been imported is what has to be displayed or exported
+            sm_DefaultDiagram = sm_Diagrams[l_diagram]->getSerializableName();
+        }
     }
+    return l_Ret;
 }
 
 void MeMoToApplication::focusItemIfAsked()
@@ -360,13 +494,8 @@ void MeMoToApplication::autoConnectIfAsked()
     SharingManager::getInstance().sharingHostSelected(sm_ServerIP, sm_ServerPort);
 }
 
-void MeMoToApplication::runAsServerIfAsked()
+int MeMoToApplication::runAsServer()
 {
-    if( !isServer() )
-    {
-        return;
-    }
-
     // Run the server mode
     QString l_debugString("Will start server at " + QString(sm_ServerIP) + " on server port " + QString::number(sm_ServerPort));
     qDebug() << l_debugString;
@@ -378,10 +507,10 @@ void MeMoToApplication::runAsServerIfAsked()
         sm_Timer->start(sm_Period);
     }
 
-    exit(QApplication::exec());
+    return QApplication::exec();
 }
 
-void MeMoToApplication::runAsGUI()
+int MeMoToApplication::runAsGUI()
 {
     // Fusion style is system style sensitive (dark or light)
     QApplication::setStyle("Fusion");
@@ -398,18 +527,26 @@ void MeMoToApplication::runAsGUI()
     // Regular run
     sm_MW->show();
 
-    exit(QApplication::exec());
+    return QApplication::exec();
 }
 
-void MeMoToApplication::runPNGDumpIfAsked()
+int MeMoToApplication::runExports()
 {
-    if( "" == MeMoToApplication::getPNGToCreate() )
+    I_DiagramContainer* l_Diagram = sm_Diagrams.at(getDefaultDiagramID());
+    int l_Ret = EXIT_SUCCESS;
+
+    if( "" != getMermaidToCreate() )
     {
-        return;
+        l_Ret = l_Diagram->exportToMermaid(getMermaidToCreate()) ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
+    if( "" != getPNGToCreate() )
+    {
+        // Need to generate PNG file
+        const int l_Printed = l_Diagram->printPressed(getPNGToCreate());
+        l_Ret = (EXIT_SUCCESS != l_Printed) ? l_Printed : l_Ret;
     }
 
-    // Need to generate PNG file
-    exit(sm_Diagrams.at(getDefaultDiagramID())->printPressed(MeMoToApplication::getPNGToCreate()));
+    return l_Ret;
 }
 
 void MeMoToApplication::createDiagrams()

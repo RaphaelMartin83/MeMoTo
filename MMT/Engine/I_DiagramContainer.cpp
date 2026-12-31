@@ -4,15 +4,14 @@
 #include <QFile>
 #include <QtSvg/QSvgGenerator>
 
-#include <MeMoToApplication.h>
-#include <MeMoToThemeDefinition.h>
-
+#include <Engine/ErrorDisplayer.h>
+#include <Engine/I_ConfigurationDisplayer.h>
 #include <Engine/I_DiagramContainer.h>
 #include <Engine/MeMoToLoader.h>
+#include <Engine/MeMoToThemeDefinition.h>
 
-#include <Sharing/SharingManager.h>
-
-static FindConfiguration* s_FindConfigurationContext = nullptr;
+// Distance between an imported diagram and the previous content, or the sides
+static const int IMPORT_MARGIN = 200;
 
 I_DiagramContainer::I_DiagramContainer():
       m_Connectors()
@@ -44,12 +43,16 @@ void I_DiagramContainer::registerDiagramListener(I_DiagramListener* listener)
 void I_DiagramContainer::undo()
 {
     I_Undoable::undo();
-    SharingManager::getInstance().pushModifications();
+
+    Q_ASSERT(nullptr != m_Listener);
+    m_Listener->diagramRestored();
 }
 void I_DiagramContainer::redo()
 {
     I_Undoable::redo();
-    SharingManager::getInstance().pushModifications();
+
+    Q_ASSERT(nullptr != m_Listener);
+    m_Listener->diagramRestored();
 }
 
 void I_DiagramContainer::changed(I_GraphicsItem* p_WhoChanged)
@@ -58,7 +61,6 @@ void I_DiagramContainer::changed(I_GraphicsItem* p_WhoChanged)
 
     Q_ASSERT(nullptr != m_Listener);
     m_Listener->diagramChanged();
-    SharingManager::getInstance().pushModifications();
 }
 
 QList<I_Connector*> I_DiagramContainer::getAllConnectors() const
@@ -83,7 +85,7 @@ void I_DiagramContainer::deletePressed()
     bool l_hasChanged = false;
     // If anything is selected, delete it
     const QList<I_Selectable*>& l_Selectables = this->getPureSelectables();
-    for( unsigned int i_items=0u; i_items < l_Selectables.count(); i_items++ )
+    for( unsigned int i_items=0u; i_items < l_Selectables.count(); )
     {
         if( this->getSelectableAt(i_items)->isFullySelected() )
         {
@@ -91,10 +93,14 @@ void I_DiagramContainer::deletePressed()
             this->deleteSelectableAt(i_items);
             l_hasChanged = true;
         }
+        else
+        {
+            i_items++;
+        }
     }
 
     const QList<I_Connectable*>& l_Connectables = this->getPureConnectables();
-    for( unsigned int i_items=0u; i_items < l_Connectables.count(); i_items++ )
+    for( unsigned int i_items=0u; i_items < l_Connectables.count(); )
     {
         if( this->getConnectableAt(i_items)->isFullySelected() )
         {
@@ -103,9 +109,13 @@ void I_DiagramContainer::deletePressed()
             this->deleteConnectableAt(i_items);
             l_hasChanged = true;
         }
+        else
+        {
+            i_items++;
+        }
     }
 
-    for( unsigned int i_items=0U; i_items < this->getPureContainers().count(); i_items++ )
+    for( unsigned int i_items=0U; i_items < this->getPureContainers().count(); )
     {
         I_Selectable* l_SelectedChild = this->getPureContainers()[i_items]->getChildSelected();
         if( static_cast<I_ContainerGraphicsItem*>(this->getPureContainers()[i_items])->isFullySelected() )
@@ -128,12 +138,17 @@ void I_DiagramContainer::deletePressed()
             {
                 this->deleteConnectableConnections(l_ConnectableSelectedChild);
             }
+            // Stays on this container: other children may be selected
             this->getPureContainers()[i_items]->deleteSelectedChild();
             l_hasChanged = true;
         }
+        else
+        {
+            i_items++;
+        }
     }
 
-    for( unsigned int i_items=0U; i_items < m_Connectors.count(); i_items++ )
+    for( unsigned int i_items=0U; i_items < m_Connectors.count(); )
     {
         if( m_Connectors[i_items]->isFullySelected() )
         {
@@ -141,6 +156,10 @@ void I_DiagramContainer::deletePressed()
             delete m_Connectors[i_items];
             m_Connectors.removeAt(i_items);
             l_hasChanged = true;
+        }
+        else
+        {
+            i_items++;
         }
     }
 
@@ -158,7 +177,7 @@ void I_DiagramContainer::escapePressed()
         this->getFromConnectable()->unselectForConnection();
         this->setFromConnectable(nullptr);
     }
-    ConfigWidget::close();
+    I_ConfigurationDisplayer::close();
 }
 int I_DiagramContainer::printPressed(QString p_OutputFile)
 {
@@ -197,9 +216,69 @@ int I_DiagramContainer::printPressed(QString p_OutputFile)
 
     return 0;
 }
+QString I_DiagramContainer::toMermaid() const
+{
+    return "";
+}
+bool I_DiagramContainer::exportToMermaid(const QString& p_OutputFile) const
+{
+    const QString l_Mermaid = this->toMermaid();
+    if( l_Mermaid.isEmpty() )
+    {
+        ErrorDisplayer::displayError("Not exported!", this->getSerializableName() + " does not exist in mermaid");
+        return false;
+    }
+
+    return MeMoToLoader::saveToFile(QFile(p_OutputFile), l_Mermaid.toUtf8());
+}
+bool I_DiagramContainer::fromMermaid(const QString& p_Mermaid, DiagramModel& p_rModel, QStringList& p_rRemarks) const
+{
+    return false;
+}
+bool I_DiagramContainer::importMermaid(const QString& p_Mermaid, QStringList& p_rRemarks)
+{
+    DiagramModel l_Model;
+    if( !this->fromMermaid(p_Mermaid, l_Model, p_rRemarks) )
+    {
+        return false;
+    }
+    if( l_Model.isEmpty() )
+    {
+        return true;
+    }
+
+    // An item created on another one would be put into it
+    const QList<I_Selectable*> l_Previous = this->getAllSelectables();
+    QPoint l_Position = this->getStartPosition();
+    if( !l_Previous.isEmpty() )
+    {
+        l_Position = this->itemsBoundingRect().bottomLeft().toPoint();
+    }
+    l_Position.setX(qMax(l_Position.x(), IMPORT_MARGIN));
+    l_Position.setY(qMax(l_Position.y() + (l_Previous.isEmpty() ? 0 : IMPORT_MARGIN), IMPORT_MARGIN));
+    l_Model.translate(GridReferential::getPointOnGrid(l_Position));
+    for( const QString& i_name: this->addContent(l_Model) )
+    {
+        p_rRemarks.append("The diagram already has another " + i_name + ": the imported one is ignored");
+    }
+
+    QRect l_Imported;
+    for( const I_Selectable* i_item: this->getAllSelectables() )
+    {
+        if( !l_Previous.contains(i_item) )
+        {
+            l_Imported = l_Imported.united(i_item->getCollisionRectangle());
+        }
+    }
+    this->setCurrentPosition(l_Imported.center());
+    m_isFirstDisplay = false;
+
+    this->changed(nullptr);
+    return true;
+}
 void I_DiagramContainer::copyPressed()
 {
-    QJsonObject l_MyJson;
+    DiagramModel l_Copied;
     QList<I_Selectable*> l_CurrentSelectedItems = this->getCurrentSelected();
     QPoint l_CurrentSelectionCoord = this->getSelectionCoord();
 
@@ -208,21 +287,14 @@ void I_DiagramContainer::copyPressed()
         I_Selectable* l_CurrentSelectable = l_CurrentSelectedItems[i_con];
         if( nullptr != l_CurrentSelectable && l_CurrentSelectable->isFullySelected() )
         {
-            QJsonObject::iterator l_ArrayFound = l_MyJson.find(l_CurrentSelectable->getSerializableName());
-            QJsonArray l_Array;
-            if( l_MyJson.end() != l_ArrayFound )
-            {
-                l_Array = l_ArrayFound->toArray();
-            }
-            l_Array.append(l_CurrentSelectable->toJson());
-            l_MyJson.insert(l_CurrentSelectable->getSerializableName(), l_Array);
+            l_Copied.add(l_CurrentSelectable->getSerializableName(), l_CurrentSelectable->shareModel());
         }
     }
 
     // Encapsulate current diagram Json with diagram type name
     // This way, avoid mixing diagrams on paste
     QJsonObject l_JsonToCopy;
-    l_JsonToCopy.insert(this->getDiagramString(), l_MyJson);
+    l_JsonToCopy.insert(this->getDiagramString(), l_Copied.toJson());
     l_JsonToCopy.insert("SelectionCoordX", l_CurrentSelectionCoord.x());
     l_JsonToCopy.insert("SelectionCoordY", l_CurrentSelectionCoord.y());
 
@@ -238,7 +310,11 @@ void I_DiagramContainer::pastePressed()
     QClipboard* l_pClipboard = QApplication::clipboard();
     QByteArray l_currentClipboard = l_pClipboard->text().toUtf8();
 
-    QJsonObject l_JsonObject = MeMoToLoader::loadFromArray(l_currentClipboard);
+    QJsonObject l_JsonObject;
+    if( !MeMoToLoader::loadFromArray(l_currentClipboard, l_JsonObject) )
+    {
+        return;
+    }
 
     QPoint l_MiddlePointToPaste;
     QJsonObject::iterator l_tmpObject;
@@ -263,10 +339,11 @@ void I_DiagramContainer::pastePressed()
         return;
     }
 
+    DiagramModel l_ModelToPaste;
     l_tmpObject = l_JsonObject.find(this->getDiagramString());
     if( l_JsonObject.end() != l_tmpObject )
     {
-        l_JsonObject = l_tmpObject->toObject();
+        l_ModelToPaste.fromJson(l_tmpObject->toObject());
     }
     else
     {
@@ -274,7 +351,7 @@ void I_DiagramContainer::pastePressed()
         return;
     }
 
-    this->pasteJson(l_JsonObject, l_MiddlePointToPaste);
+    this->pasteContent(l_ModelToPaste, l_MiddlePointToPaste);
 
     this->clearIDOverrides();
 }
@@ -359,8 +436,12 @@ void I_DiagramContainer::showDiagram()
 
 void I_DiagramContainer::setUnfocused()
 {
+    // Otherwise the view shows something else, and the position may have been chosen by an import
+    if( m_isFocused )
+    {
+        m_CurrentPosition = m_View->mapToScene(m_View->viewport()->rect().center());
+    }
     m_isFocused = false;
-    m_CurrentPosition = m_View->mapToScene(m_View->viewport()->rect().center());
 }
 
 void I_DiagramContainer::setCurrentPosition(QPointF p_Position)
@@ -402,7 +483,7 @@ void I_DiagramContainer::addContainer(I_ContainersContainer* p_Container)
     this->addItem(dynamic_cast<QGraphicsItem*>(p_Container));
     this->rerouteConnections();
 }
-void I_DiagramContainer::addConnector(GraphicConnector* p_Connector)
+void I_DiagramContainer::addConnector(I_Connector* p_Connector)
 {
     this->addItem(p_Connector);
     m_Connectors.append(p_Connector);
@@ -432,85 +513,81 @@ void I_DiagramContainer::deleteConnectableConnections(I_Connectable* p_Connectab
                     l_Container->isItYourChild(m_Connectors[i_connectors]->getConnectTo()) )
             {
                 this->deleteConnectorAt(i_connectors);
+                i_connectors--;
             }
         }
     }
 }
 
-QJsonObject I_DiagramContainer::toJson() const
+void I_DiagramContainer::fillModel(DiagramModel& p_rModel) const
 {
-    QJsonObject l_MyJson = I_ContainersContainer::toJson();
+    I_ContainersContainer::fillModel(p_rModel);
+    p_rModel.m_Mermaid = m_Mermaid;
 
-    for( unsigned int i_con = 0U; i_con < m_Connectors.count(); i_con++ )
+    for( const I_Connector* i_connector: m_Connectors )
     {
-        I_Connector* l_CurrentSelectable = m_Connectors[i_con];
-        if( nullptr != l_CurrentSelectable )
-        {
-            QJsonObject::iterator l_ArrayFound = l_MyJson.find(l_CurrentSelectable->getSerializableName());
-            QJsonArray l_Array;
-            if( l_MyJson.end() != l_ArrayFound )
-            {
-                l_Array = l_ArrayFound->toArray();
-            }
-            l_Array.append(l_CurrentSelectable->toJson());
-            l_MyJson.insert(l_CurrentSelectable->getSerializableName(), l_Array);
-        }
+        p_rModel.add(i_connector->getSerializableName(), i_connector->shareModel());
     }
-
-    return l_MyJson;
 }
 void I_DiagramContainer::fromJson(const QJsonObject& p_Json)
 {
-    QList<unsigned short> l_ConnectorsIDs;
+    DiagramModel l_Model;
+    l_Model.fromJson(p_Json);
 
-    for(unsigned short i_tools = 0U; i_tools < this->getToolBox()->getToolsQuantity(); i_tools++ )
+    this->addContent(l_Model);
+}
+
+QStringList I_DiagramContainer::addContent(const DiagramModel& p_Model)
+{
+    DiagramModel l_Merged;
+    l_Merged.m_Mermaid = m_Mermaid;
+    const QStringList l_Ret = l_Merged.mergeMermaid(p_Model.m_Mermaid);
+    m_Mermaid = l_Merged.m_Mermaid;
+
+    this->createItems(p_Model, [this](I_Tool* p_Tool, const ItemModel& p_Item)
     {
-        if(this->getToolBox()->getToolsList()[i_tools]->createsConnectors())
-        {
-            // Connectors shall be created last
-            l_ConnectorsIDs.append(i_tools);
-        }
-        else
-        {
-            QJsonObject::const_iterator l_ArrayFound = p_Json.find(this->getToolBox()->getToolsList()[i_tools]->getItemName());
-            QJsonArray l_ItemTypeJson;
-            if( p_Json.end() != l_ArrayFound )
-            {
-                l_ItemTypeJson = l_ArrayFound->toArray();
-            }
+        p_Tool->use(p_Item.toJson(), this);
+    });
 
-            for(QJsonArray::const_iterator l_CurrentTypeIt = l_ItemTypeJson.begin();
-                l_CurrentTypeIt < l_ItemTypeJson.end(); l_CurrentTypeIt++)
+    return l_Ret;
+}
+
+void I_DiagramContainer::createItems(const DiagramModel& p_Model,
+                                     const std::function<void(I_Tool*, const ItemModel&)>& p_Create)
+{
+    const QList<I_Tool*>& l_Tools = this->getToolBox()->getToolsList();
+
+    for( I_Tool* i_tool: l_Tools )
+    {
+        // Connectors shall be created last
+        if( false == i_tool->createsConnectors() )
+        {
+            for( const DiagramModel::Item& i_item: p_Model.getItems(i_tool->getItemName()) )
             {
-                this->getToolBox()->getToolsList()[i_tools]->use(l_CurrentTypeIt->toObject(), this);
+                p_Create(i_tool, *i_item);
 
                 // Containers may contain diagrams
-                if(this->getToolBox()->getToolsList()[i_tools]->createsContainers())
+                const ContainerModel* l_Container = dynamic_cast<const ContainerModel*>(i_item.get());
+                if( nullptr != l_Container )
                 {
-                    QJsonObject l_ContainerObject = l_CurrentTypeIt->toObject();
-                    QJsonObject::const_iterator l_ContainedJson = l_ContainerObject.find("Contained");
-                    if( l_ContainerObject.end() != l_ContainedJson )
-                    {
-                        this->fromJson(l_ContainedJson->toObject());
-                    }
+                    this->createItems(l_Container->m_Contained, p_Create);
                 }
             }
         }
     }
 
-    for(unsigned short i_connectors = 0U; i_connectors < l_ConnectorsIDs.count(); i_connectors++)
+    for( I_Tool* i_tool: l_Tools )
     {
-        QJsonObject::const_iterator l_ArrayFound = p_Json.find(this->getToolBox()->getToolsList()[l_ConnectorsIDs[i_connectors]]->getItemName());
-        QJsonArray l_ItemTypeJson;
-        if( p_Json.end() != l_ArrayFound )
+        if( true == i_tool->createsConnectors() )
         {
-            l_ItemTypeJson = l_ArrayFound->toArray();
-        }
-
-        for(QJsonArray::const_iterator l_CurrentTypeIt = l_ItemTypeJson.begin();
-        l_CurrentTypeIt < l_ItemTypeJson.end(); l_CurrentTypeIt++)
-        {
-            this->getToolBox()->getToolsList()[l_ConnectorsIDs[i_connectors]]->use(l_CurrentTypeIt->toObject(), this);
+            for( const DiagramModel::Item& i_item: p_Model.getItems(i_tool->getItemName()) )
+            {
+                const ConnectorModel* l_Connector = dynamic_cast<const ConnectorModel*>(i_item.get());
+                if( (nullptr != l_Connector) && this->areConnectorEndsKnown(*l_Connector) )
+                {
+                    p_Create(i_tool, *l_Connector);
+                }
+            }
         }
     }
 }
@@ -529,26 +606,6 @@ QStringList I_DiagramContainer::getDiagramTypes()
     }
 
     return l_Ret;
-}
-
-void I_DiagramContainer::find()
-{
-    if( nullptr == s_FindConfigurationContext )
-    {
-        s_FindConfigurationContext = new FindConfiguration();
-    }
-
-    // Get all diagram data
-    QJsonObject l_JsonData = this->toJson();
-    if( !l_JsonData.isEmpty() )
-    {
-        // Parse diagram data into types
-        s_FindConfigurationContext->registerConfigListener(this);
-        s_FindConfigurationContext->setSelectableTypes(this->getDiagramTypes());
-        s_FindConfigurationContext->updateOccurencesList();
-
-        ConfigWidget::open(s_FindConfigurationContext);
-    }
 }
 
 QStringList I_DiagramContainer::getFieldsOfType(QString p_Type)
@@ -663,19 +720,20 @@ void I_DiagramContainer::findConfigurationValidated(QString p_Type,
                 unsigned int p_selectionOffset)
 {
     // Close before opening selection
-    ConfigWidget::close();
+    I_ConfigurationDisplayer::close();
 
     this->focusOnItem(p_Type, p_Field, p_Data, p_selectionOffset, true);
 }
 
 void I_DiagramContainer::findConfigurationCanceled()
 {
-    ConfigWidget::close();
+    I_ConfigurationDisplayer::close();
 }
 
 void I_DiagramContainer::clearAll()
 {
     I_ContainersContainer::clearAll();
+    m_Mermaid = QJsonObject();
 
     while(0U != m_Connectors.count())
     {
@@ -707,64 +765,34 @@ I_ContainerGraphicsItem* I_DiagramContainer::getContainerAtPos(QPoint p_Pos)
     return l_Ret;
 }
 
-void I_DiagramContainer::pasteJson(const QJsonObject& p_Json, const QPoint& p_MiddlePointToPaste)
+bool I_DiagramContainer::areConnectorEndsKnown(const ConnectorModel& p_Connector) const
 {
-    QList<unsigned short> l_ConnectorsIDs;
-
-    for(unsigned short i_tools = 0U; i_tools < this->getToolBox()->getToolsQuantity(); i_tools++ )
+    const bool l_Ret =
+        (nullptr != this->getConnectableFromTypeAndID(p_Connector.m_From.m_ItemType, p_Connector.m_From.m_ItemID)) &&
+        (nullptr != this->getConnectableFromTypeAndID(p_Connector.m_To.m_ItemType, p_Connector.m_To.m_ItemID));
+    if( !l_Ret )
     {
-        if(this->getToolBox()->getToolsList()[i_tools]->createsConnectors())
+        qWarning() << "Connector ignored, it is connected to an unknown item:" << p_Connector.m_ID.toString();
+    }
+
+    return l_Ret;
+}
+
+void I_DiagramContainer::pasteContent(const DiagramModel& p_Model, const QPoint& p_MiddlePointToPaste)
+{
+    this->createItems(p_Model, [this, p_MiddlePointToPaste](I_Tool* p_Tool, const ItemModel& p_Item)
+    {
+        if( true == p_Tool->createsConnectors() )
         {
-            // Connectors shall be created last
-            l_ConnectorsIDs.append(i_tools);
+            p_Tool->paste(p_Item.toJson(), p_MiddlePointToPaste, this);
         }
         else
         {
-            QJsonObject::const_iterator l_ArrayFound = p_Json.find(this->getToolBox()->getToolsList()[i_tools]->getItemName());
-            QJsonArray l_ItemTypeJson;
-            if( p_Json.end() != l_ArrayFound )
-            {
-                l_ItemTypeJson = l_ArrayFound->toArray();
-            }
-
-            for(QJsonArray::const_iterator l_CurrentTypeIt = l_ItemTypeJson.begin();
-                l_CurrentTypeIt < l_ItemTypeJson.end(); l_CurrentTypeIt++)
-            {
-                QUuid l_RetrievedID;
-                QUuid l_NewID;
-                this->getToolBox()->getToolsList()[i_tools]->paste(l_CurrentTypeIt->toObject(),
-                                                                   p_MiddlePointToPaste, this,
-                                                                   &l_RetrievedID, &l_NewID);
-                this->addIDOverride(l_RetrievedID, l_NewID);
-
-                // Containers may contain diagrams
-                if(this->getToolBox()->getToolsList()[i_tools]->createsContainers())
-                {
-                    QJsonObject l_ContainerObject = l_CurrentTypeIt->toObject();
-                    QJsonObject::const_iterator l_ContainedJson = l_ContainerObject.find("Contained");
-                    if( l_ContainerObject.end() != l_ContainedJson )
-                    {
-                        this->pasteJson(l_ContainedJson->toObject(), p_MiddlePointToPaste);
-                    }
-                }
-            }
+            QUuid l_RetrievedID;
+            QUuid l_NewID;
+            p_Tool->paste(p_Item.toJson(), p_MiddlePointToPaste, this, &l_RetrievedID, &l_NewID);
+            // The connectors pasted afterwards refer to the retrieved ID
+            this->addIDOverride(l_RetrievedID, l_NewID);
         }
-    }
-
-    for(unsigned short i_connectors = 0U; i_connectors < l_ConnectorsIDs.count(); i_connectors++)
-    {
-        QJsonObject::const_iterator l_ArrayFound = p_Json.find(this->getToolBox()->getToolsList()[l_ConnectorsIDs[i_connectors]]->getItemName());
-        QJsonArray l_ItemTypeJson;
-        if( p_Json.end() != l_ArrayFound )
-        {
-            l_ItemTypeJson = l_ArrayFound->toArray();
-        }
-
-        for(QJsonArray::iterator l_CurrentTypeIt = l_ItemTypeJson.begin();
-            l_CurrentTypeIt < l_ItemTypeJson.end(); l_CurrentTypeIt++)
-        {
-            this->getToolBox()->getToolsList()[l_ConnectorsIDs[i_connectors]]->paste(l_CurrentTypeIt->toObject(),
-                                                                                     p_MiddlePointToPaste, this);
-        }
-    }
+    });
 }

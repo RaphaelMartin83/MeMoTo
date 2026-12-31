@@ -3,10 +3,13 @@
 
 #include <QGraphicsItem>
 
-#include <Engine/ConnectionDefinitions.h>
+#include <Model/ConnectionDefinitions.h>
+#include <Engine/I_ConnectionHandle.h>
 #include <Engine/I_Selectable.h>
 
-class HandleGraphicsItem: public I_Selectable
+class HandleGraphicsItem:
+        public I_Selectable,
+        public I_ConnectionHandle
 {
 public:
     HandleGraphicsItem(const QPoint& p_Position,
@@ -15,6 +18,8 @@ public:
     ~HandleGraphicsItem();
 
     void setHandlePosition(const eConnectDirection& p_HandlePos);
+
+    // I_ConnectionHandle, unselect is shared with I_Selectable
     const eConnectDirection& getHandlePosition() const;
     QPoint getHandleCoordinates() const;
     void selectForConnection();

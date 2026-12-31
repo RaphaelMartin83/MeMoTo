@@ -1,52 +1,125 @@
 #include <QJsonParseError>
+#include <QSaveFile>
 
 #include "MeMoToLoader.h"
 #include "ErrorDisplayer.h"
 
-QJsonObject MeMoToLoader::loadFromFile(QFile& p_File)
+// 2: associations, texts and cardinalities of the relations. The previous MeMoTo would lose them.
+const int MeMoToLoader::FORMAT_VERSION = 2;
+
+static const char* s_FormatVersionKey = "FormatVersion";
+
+// The version only concerns the file, it is removed from the content
+static bool checkAndRemoveVersion(const QString& p_FileName, QJsonObject& p_rObject)
 {
-    if(!p_File.exists())
+    // Files written before the version was introduced have the same content as version 1
+    const QJsonValue l_Version = p_rObject.contains(s_FormatVersionKey) ?
+        p_rObject.take(s_FormatVersionKey) : QJsonValue(1);
+
+    if( l_Version.toInt() < 1 )
     {
-        ErrorDisplayer::displayError("File not found!", p_File.fileName());
-        return QJsonObject();
+        ErrorDisplayer::displayError("Invalid format version!", p_FileName);
+        return false;
     }
-    p_File.open(QIODevice::ReadOnly | QIODevice::Text);
-    QByteArray l_FileContent = p_File.readAll();
-    p_File.close();
-
-    return MeMoToLoader::loadFromArray(l_FileContent);
+    if( l_Version.toInt() > MeMoToLoader::FORMAT_VERSION )
+    {
+        ErrorDisplayer::displayError("File too recent!",
+                                     p_FileName + " has format version " + QString::number(l_Version.toInt()) +
+                                     ", this MeMoTo only reads up to version " +
+                                     QString::number(MeMoToLoader::FORMAT_VERSION));
+        return false;
+    }
+    return true;
 }
-QJsonObject MeMoToLoader::loadFromArray(const QByteArray& p_Array)
-{
-    QJsonDocument l_JsonDoc;
-    QJsonParseError l_Error;
-    l_JsonDoc = QJsonDocument::fromJson(p_Array, &l_Error);
 
-    QJsonObject l_JsonObject;
+bool MeMoToLoader::loadFromFile(const QFile& p_File, QByteArray& p_rContent)
+{
+    QFile l_File(p_File.fileName());
+    if( !l_File.exists() )
+    {
+        ErrorDisplayer::displayError("File not found!", l_File.fileName());
+        return false;
+    }
+
+    QByteArray l_FileContent;
+    if( l_File.open(QIODevice::ReadOnly | QIODevice::Text) )
+    {
+        l_FileContent = l_File.readAll();
+    }
+    if( QFileDevice::NoError != l_File.error() )
+    {
+        ErrorDisplayer::displayError("File can't be read!", l_File.fileName() + ": " + l_File.errorString());
+        return false;
+    }
+
+    p_rContent = l_FileContent;
+    return true;
+}
+bool MeMoToLoader::loadFromFile(const QFile& p_File, QJsonObject& p_rObject)
+{
+    QByteArray l_FileContent;
+    if( !MeMoToLoader::loadFromFile(p_File, l_FileContent) )
+    {
+        return false;
+    }
+
+    QJsonObject l_Object;
+    if( !MeMoToLoader::loadFromArray(l_FileContent, l_Object) ||
+        !checkAndRemoveVersion(p_File.fileName(), l_Object) )
+    {
+        return false;
+    }
+
+    p_rObject = l_Object;
+    return true;
+}
+bool MeMoToLoader::loadFromArray(const QByteArray& p_Array, QJsonObject& p_rObject)
+{
+    QJsonParseError l_Error;
+    const QJsonDocument l_JsonDoc = QJsonDocument::fromJson(p_Array, &l_Error);
+
     if( QJsonParseError::NoError != l_Error.error )
     {
-        QByteArray l_CutArray = p_Array;
-        l_CutArray.truncate(l_Error.offset);
-        unsigned int l_nbLines = l_CutArray.count('\n');
+        // The first line is the number 1, as in text editors
+        const qsizetype l_line = p_Array.left(l_Error.offset).count('\n') + 1;
         ErrorDisplayer::displayError("JSON ERROR",
-                                     l_Error.errorString() + " at line " + QString::number(l_nbLines));
+                                     l_Error.errorString() + " at line " + QString::number(l_line));
+        return false;
     }
-    else
+    if( !l_JsonDoc.isObject() )
     {
-        l_JsonObject = l_JsonDoc.object();
+        ErrorDisplayer::displayError("JSON ERROR", "An object is expected");
+        return false;
     }
 
-    return l_JsonObject;
+    p_rObject = l_JsonDoc.object();
+    return true;
 }
 
-void MeMoToLoader::saveToFile(QFile& p_File, const QJsonObject& p_Object)
+bool MeMoToLoader::saveToFile(const QFile& p_File, const QJsonObject& p_Object)
 {
-    QByteArray l_Array;
-    MeMoToLoader::JsonToArray(p_Object, l_Array);
+    QJsonObject l_Object = p_Object;
+    l_Object.insert(s_FormatVersionKey, MeMoToLoader::FORMAT_VERSION);
 
-    p_File.open(QIODevice::WriteOnly | QIODevice::Text);
-    p_File.write(l_Array);
-    p_File.close();
+    QByteArray l_Array;
+    MeMoToLoader::JsonToArray(l_Object, l_Array);
+
+    return MeMoToLoader::saveToFile(p_File, l_Array);
+}
+bool MeMoToLoader::saveToFile(const QFile& p_File, const QByteArray& p_Content)
+{
+    // Replaces the existing file only once everything has been written
+    QSaveFile l_File(p_File.fileName());
+    // Allows to save an existing file when its directory is read only
+    l_File.setDirectWriteFallback(true);
+    if( !l_File.open(QIODevice::WriteOnly | QIODevice::Text) ||
+        (p_Content.size() != l_File.write(p_Content)) ||
+        !l_File.commit() )
+    {
+        ErrorDisplayer::displayError("File not saved!", l_File.fileName() + ": " + l_File.errorString());
+        return false;
+    }
+    return true;
 }
 void MeMoToLoader::JsonToArray(const QJsonObject& p_Json, QByteArray& p_rArray)
 {

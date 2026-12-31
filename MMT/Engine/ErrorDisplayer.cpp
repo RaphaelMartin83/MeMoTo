@@ -1,8 +1,9 @@
 #include <QApplication>
 #include <QClipboard>
+#include <QDebug>
 
 #include <Engine/ErrorDisplayer.h>
-#include <CommonGraphics/ConfigWidget.h>
+#include <Engine/I_ConfigurationDisplayer.h>
 
 QGridLayout* ErrorDisplayer::m_Layout = nullptr;
 QPushButton* ErrorDisplayer::m_CopyButton = nullptr;
@@ -46,6 +47,9 @@ ErrorDisplayer::ErrorDisplayer()
 void ErrorDisplayer::displayError(const QString& p_ErrorTitle,
                                   const QString& p_ErrorText)
 {
+    // The only way to see it when running without a window
+    qWarning().noquote() << p_ErrorTitle << p_ErrorText;
+
     if( nullptr == s_Me )
     {
         s_Me = new ErrorDisplayer();
@@ -57,7 +61,7 @@ void ErrorDisplayer::displayError(const QString& p_ErrorTitle,
 
     m_NameLabel->setMaximumHeight(50);
 
-    ConfigWidget::open(s_Me);
+    I_ConfigurationDisplayer::open(s_Me);
 }
 
 void ErrorDisplayer::setFocusOnFirstZone()
@@ -67,7 +71,7 @@ void ErrorDisplayer::setFocusOnFirstZone()
 
 void ErrorDisplayer::OKPressed()
 {
-    ConfigWidget::close();
+    I_ConfigurationDisplayer::close();
 }
 
 void ErrorDisplayer::CopyPressed()

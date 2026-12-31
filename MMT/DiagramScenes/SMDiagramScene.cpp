@@ -1,3 +1,6 @@
+#include <Mermaid/StateMermaidExporter.h>
+#include <Mermaid/StateMermaidImporter.h>
+
 #include "SMDiagramScene.h"
 
 static const unsigned int s_StateMachineSceneSize = 100000U; // Square
@@ -11,11 +14,8 @@ SMDiagramScene::SMDiagramScene():
 
 I_ToolBox* SMDiagramScene::getToolBox()
 {
-    static bool ls_isToolBoxCreated = false;
-
-    if( false == ls_isToolBoxCreated )
+    if( nullptr == m_ToolBox )
     {
-        ls_isToolBoxCreated = true;
         m_ToolBox = new SMToolBoxScene();
         m_ToolBox->registerToolBoxListener(this);
     }
@@ -55,4 +55,12 @@ unsigned int SMDiagramScene::getDiagramMaxWidth() const
 unsigned int SMDiagramScene::getDiagramMaxHeight() const
 {
     return s_StateMachineSceneSize;
+}
+QString SMDiagramScene::toMermaid() const
+{
+    return StateMermaidExporter().toMermaid(this->getContentModel());
+}
+bool SMDiagramScene::fromMermaid(const QString& p_Mermaid, DiagramModel& p_rModel, QStringList& p_rRemarks) const
+{
+    return StateMermaidImporter().fromMermaid(p_Mermaid, p_rModel, p_rRemarks);
 }

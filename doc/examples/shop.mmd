@@ -1,0 +1,67 @@
+classDiagram
+    class Customer {
+        -String name
+        -String email
+        +placeOrder(Cart cart) Order
+    }
+    class Order {
+        -Date createdOn
+        -OrderStatus status
+        +total() Money
+        +cancel() void
+    }
+    class OrderLine {
+        -int quantity
+        +subtotal() Money
+    }
+    class Product {
+        #String label
+        #Money price
+        +isAvailable()* bool
+    }
+    class PhysicalProduct {
+        -int stock
+        -float weight
+        +isAvailable() bool
+    }
+    class DigitalProduct {
+        -String downloadUrl
+        +isAvailable() bool
+    }
+    class PaymentMethod {
+        <<interface>>
+        +pay(Money amount)* bool
+        +refund(Money amount)* bool
+    }
+    class CreditCard {
+        -String token
+        +pay(Money amount) bool
+        +refund(Money amount) bool
+    }
+    class BankTransfer {
+        -String iban
+        +pay(Money amount) bool
+        +refund(Money amount) bool
+    }
+    class Shipment {
+        -String trackingNumber
+        +track() String
+    }
+    class Notifier {
+        +orderChanged(Order order) void
+    }
+
+    Customer "1" o-- "*" Order : orders
+    Order *-- "1..*" OrderLine : lines
+    OrderLine o-- Product : product
+    Product <|-- PhysicalProduct
+    Product <|-- DigitalProduct
+    PaymentMethod <|.. CreditCard
+    PaymentMethod <|.. BankTransfer
+    Order o-- PaymentMethod : paidWith
+    Order *-- "0..*" Shipment : shipments
+    Shipment o-- PhysicalProduct : content
+    Order --> Notifier : notifier
+
+    style Order fill:#fff3b0
+    style PaymentMethod fill:#d0e8ff

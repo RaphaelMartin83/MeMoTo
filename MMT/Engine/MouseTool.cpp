@@ -42,8 +42,8 @@ void MouseTool::use(
         {
             // Take middle point of selection and translate everyone
             QPoint l_middlePoint = p_Target->getSelectionCoord();
-            unsigned long l_dX = p_Pos.x() - l_middlePoint.x();
-            unsigned long l_dY = p_Pos.y() - l_middlePoint.y();
+            const int l_dX = p_Pos.x() - l_middlePoint.x();
+            const int l_dY = p_Pos.y() - l_middlePoint.y();
 
             for(unsigned int i_items=0U; i_items < l_Selected.count(); i_items++ )
             {
@@ -56,7 +56,7 @@ void MouseTool::use(
             {
                 if( true == l_Selected[i_items]->isConnectable() )
                 {
-                    p_Target->rerouteConnectableConnections(static_cast<I_Connectable*>(l_Selected[0U]));
+                    p_Target->rerouteConnectableConnections(static_cast<I_Connectable*>(l_Selected[i_items]));
                 }
             }
             p_Target->changed(nullptr);

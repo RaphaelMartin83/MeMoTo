@@ -2,14 +2,14 @@
 
 #include "I_ContainerGraphicsItem.h"
 
-I_ContainerGraphicsItem::I_ContainerGraphicsItem(const QPoint& p_Pos):
-    I_Connectable(p_Pos)
+I_ContainerGraphicsItem::I_ContainerGraphicsItem(const QPoint& p_Pos, ContainerModel* p_Model):
+    I_Connectable(p_Pos, (nullptr != p_Model) ? p_Model : new ContainerModel())
 {
 
 }
 
-I_ContainerGraphicsItem::I_ContainerGraphicsItem(const QJsonObject& p_Json):
-    I_Connectable(p_Json)
+I_ContainerGraphicsItem::I_ContainerGraphicsItem(const QJsonObject& p_Json, ContainerModel* p_Model):
+    I_Connectable(p_Json, (nullptr != p_Model) ? p_Model : new ContainerModel())
 {
 
 }

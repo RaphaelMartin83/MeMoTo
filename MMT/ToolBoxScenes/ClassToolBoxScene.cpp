@@ -14,21 +14,24 @@
 #include <GraphicsItems/CompositionGraphicsItem.h>
 #include <GraphicsItems/AggregationGraphicsItem.h>
 #include <GraphicsItems/ImplementationGraphicsItem.h>
+#include <GraphicsItems/AssociationGraphicsItem.h>
+#include <GraphicsItems/NamespaceGraphicsItem.h>
+#include <GraphicsItems/NoteGraphicsItem.h>
+#include <GraphicsItems/NoteLinkGraphicsItem.h>
 
 #include "ClassToolBoxScene.h"
 
 static const unsigned short s_heightPerTool = 80U;
 static const unsigned short s_sceneWidth = 100U;
 static const unsigned short s_border = 10U;
-static const unsigned short s_nbTools = 7U;
+static const unsigned short s_nbTools = 11U;
 
 ClassToolBoxScene::ClassToolBoxScene():
     m_SelectionRect(nullptr)
   , m_ToolsList()
 {
-    this->setSceneRect(QRectF(
-                           s_border, s_border,
-                           s_sceneWidth - 2*s_border, s_heightPerTool*s_nbTools - 2*s_border));
+    // With some space above and below, so that the selection is visible around the first and the last tools
+    this->setSceneRect(QRectF(0, -s_border, s_sceneWidth, s_heightPerTool*s_nbTools + 2*s_border));
 
     // Mouse tool
     m_ToolsList.append(new MouseTool());
@@ -59,10 +62,10 @@ ClassToolBoxScene::ClassToolBoxScene():
     dx = s_sceneWidth/2 - len/2;
     dy = 4*s_heightPerTool - s_heightPerTool/2;
     // The line
-    this->addLine(QLineF(dx, dy, dx+len, dy));
-    // The left arrow side
-    this->addLine(QLine(dx + len, dy, dx + len - tipW, dy - tipH/2));
-    this->addLine(QLine(dx + len, dy, dx + len - tipW, dy + tipH/2));
+    this->addLine(QLineF(dx, dy, dx+len-tipW, dy));
+    // The tip
+    this->addPolygon(QPolygonF() << QPointF(dx + len, dy) << QPointF(dx + len - tipW, dy - tipH/2)
+                                 << QPointF(dx + len - tipW, dy + tipH/2));
 
     // Compose tool
     m_ToolsList.append(new ConnectorTool<CompositionGraphicsItem>());
@@ -110,9 +113,37 @@ ClassToolBoxScene::ClassToolBoxScene():
     QGraphicsLineItem* l_ImplementLine = this->addLine(QLineF(dx, dy, dx+len-tipH, dy));
     QPen l_LinePen(Qt::PenStyle::DashLine);
     l_ImplementLine->setPen(l_LinePen);
-    // The left arrow side
+    // The tip
+    this->addPolygon(QPolygonF() << QPointF(dx + len, dy) << QPointF(dx + len - tipW, dy - tipH/2)
+                                 << QPointF(dx + len - tipW, dy + tipH/2));
+
+    // Associate tool
+    m_ToolsList.append(new ConnectorTool<AssociationGraphicsItem>());
+    dy = 8*s_heightPerTool - s_heightPerTool/2;
+    // The line
+    this->addLine(QLineF(dx, dy, dx+len, dy));
+    // Both sides of the arrow
     this->addLine(QLine(dx + len, dy, dx + len - tipW, dy - tipH/2));
     this->addLine(QLine(dx + len, dy, dx + len - tipW, dy + tipH/2));
+
+    // Namespace tool
+    m_ToolsList.append(new ContainerTool<NamespaceGraphicsItem>());
+    w = 70;
+    h = 50;
+    dx = s_sceneWidth/2 - w/2;
+    dy = 9*s_heightPerTool - s_heightPerTool/2 - h/2;
+    this->addRect(QRectF(dx, dy, w, h))->setBrush(QColor("lavender"));
+    this->addRect(QRectF(dx + 10, dy + 15, 20, 25))->setBrush(QColor("blanchedalmond"));
+    this->addRect(QRectF(dx + 40, dy + 15, 20, 25))->setBrush(QColor("blanchedalmond"));
+
+    // Note tools
+    m_ToolsList.append(new ConnectableTool<NoteGraphicsItem>());
+    dy = 10*s_heightPerTool - s_heightPerTool/2 - h/2;
+    this->addPolygon(QPolygonF() << QPointF(dx, dy) << QPointF(dx + w - 15, dy) << QPointF(dx + w, dy + 15)
+                                 << QPointF(dx + w, dy + h) << QPointF(dx, dy + h))->setBrush(QColor("lightyellow"));
+    m_ToolsList.append(new ConnectorTool<NoteLinkGraphicsItem>());
+    dy = 11*s_heightPerTool - s_heightPerTool/2;
+    this->addLine(QLineF(dx, dy, dx + w, dy))->setPen(QPen(Qt::darkGray, 2, Qt::DotLine));
 
     ClassToolBoxScene::selectByID(0U);
 }

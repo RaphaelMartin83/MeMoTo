@@ -15,18 +15,21 @@ public:
               const I_Connectable* p_ConnectTo,
               const QPoint& p_fromPoint,
               const QPoint& p_toPoint,
-              I_ConnectableContainer* p_Container);
+              I_ConnectableContainer* p_Container,
+              ConnectorModel* p_Model = nullptr);
     Connector(const I_Connectable* p_ConnectFrom,
               const I_Connectable* p_ConnectTo,
               const QPoint& p_fromPoint,
               const QPoint& p_toPoint,
               I_ConnectableContainer* p_Container,
-              const QList<QPoint>& p_ForcedPath);
+              const QList<QPoint>& p_ForcedPath,
+              ConnectorModel* p_Model = nullptr);
     Connector(I_Connectable* p_ConnectFrom,
               I_Connectable* p_ConnectTo,
               const QList<QPoint>& p_Path);
     Connector(const QJsonObject& p_JsonObject,
-              I_ConnectableContainer* p_Container);
+              I_ConnectableContainer* p_Container,
+              ConnectorModel* p_Model = nullptr);
 
     virtual void reroute();
 
@@ -54,11 +57,16 @@ public:
     bool needReroute() const;
     void route(const QPoint& p_fromPoint, const QPoint& p_toPoint);
 
+    // The ends depend on the items they are attached to, so they are written to the model when it is needed
+    virtual const ItemModel& getModel() const;
+
     // I_Serializable
-    virtual QJsonObject toJson() const;
     virtual void fromJson(const QJsonObject& p_Json);
 
 private:
+    // Belongs to I_GraphicsItem
+    ConnectorModel* m_Model;
+
     // Route algorithm is divided into multiple simple cases
     void routeFaceToFace(const QPoint& p_fromPoint, const QPoint& p_toPoint);
     void routeBackToFace(const QPoint& p_fromPoint, const QPoint& p_toPoint);
@@ -75,7 +83,6 @@ private:
     const I_Connectable* m_ConnectFrom;
     const I_Connectable* m_ConnectTo;
     QList<QPoint> m_Path;
-    bool m_PathIsForced;
     int m_ClearanceFromConnectables;
 
     // The direction

@@ -4,21 +4,29 @@
 #include <Engine/I_Connectable.h>
 #include <Engine/I_ToolListener.h>
 
+#include <Model/ContainerModel.h>
+
 class I_ContainerGraphicsItem:
         public I_Connectable,
         public I_ContainersContainer
 {
 public:
-    I_ContainerGraphicsItem(const QPoint& p_Pos);
-    I_ContainerGraphicsItem(const QJsonObject& p_Json);
+    I_ContainerGraphicsItem(const QPoint& p_Pos, ContainerModel* p_Model = nullptr);
+    I_ContainerGraphicsItem(const QJsonObject& p_Json, ContainerModel* p_Model = nullptr);
+
+    // The content belongs to the contained items, so it is written to the model when it is needed
+    virtual const ItemModel& getModel() const
+    {
+        ContainerModel* l_Model = this->getModelAs<ContainerModel>();
+        l_Model->m_Contained = this->getContentModel();
+
+        return *l_Model;
+    }
 
     // I_Serializabre overrides
     virtual QJsonObject toJson() const
     {
-        QJsonObject l_Ret = I_Connectable::toJson();
-        l_Ret.insert(QString("Contained"), I_ContainersContainer::toJson());
-
-        return l_Ret;
+        return I_Connectable::toJson();
     }
     virtual void fromJson(QJsonObject p_Json)
     {

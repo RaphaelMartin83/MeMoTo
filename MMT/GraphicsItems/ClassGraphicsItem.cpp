@@ -7,8 +7,9 @@
 
 #include "ClassGraphicsItem.h"
 
-static const char* CLASS_CONNECTABLE_NAME = "Class";
-const char* ClassGraphicsItem::SERIALIZABLE_NAME = "Classes";
+#include <Model/ItemTypes.h>
+
+const char* ClassGraphicsItem::SERIALIZABLE_NAME = ItemTypes::CLASS;
 
 ClassGraphicsItem::ClassGraphicsItem(const QPoint& p_Pos,
                             unsigned short p_Width,
@@ -66,6 +67,7 @@ void ClassGraphicsItem::openConfiguration()
 
     // initializes module with parameters
     this->getConfig<ClassConfiguration>().setName(this->getName());
+    this->getConfig<ClassConfiguration>().setStereotype(this->getStereotype());
     this->getConfig<ClassConfiguration>().setMethods(this->getMethodsList());
     this->getConfig<ClassConfiguration>().setAttributes(this->getAttributesList());
     this->getConfig<ClassConfiguration>().setColor(this->getColorName());
@@ -78,6 +80,7 @@ void ClassGraphicsItem::applyConfiguration()
 {
     this->setContentToHide(this->getConfig<ClassConfiguration>().isContentToHide());
     this->setName(this->getConfig<ClassConfiguration>().getName());
+    this->setStereotype(this->getConfig<ClassConfiguration>().getStereotype());
     this->setMethodsList(this->getConfig<ClassConfiguration>().getMethods());
     this->setAttributesList(this->getConfig<ClassConfiguration>().getAttributes());
     this->setColor(this->getConfig<ClassConfiguration>().getColor());
@@ -89,7 +92,7 @@ void ClassGraphicsItem::applyConfiguration()
 
 QString ClassGraphicsItem::getConnectableType() const
 {
-    return CLASS_CONNECTABLE_NAME;
+    return ConnectableTypes::CLASS;
 }
 
 QString ClassGraphicsItem::getSerializableName() const

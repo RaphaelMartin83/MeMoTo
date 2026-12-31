@@ -2,6 +2,7 @@
 #define GRAPHICSBEZIERCURVE_H
 
 #include <QPen>
+#include <QPainterPath>
 #include <QPoint>
 #include <QList>
 #include <QGraphicsItem>
@@ -19,6 +20,8 @@ public:
     void setPen(QPen p_Pen);
 
 private:
+    QPainterPath curve() const;
+
     QList<QPoint> m_Points;
     QPen m_Pen;
 };

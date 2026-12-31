@@ -1,8 +1,6 @@
 #include <QObject>
 #include <QTest>
 
-#include <tests/stubs/Engine/ConfigWidget.h>
-
 #include <Engine/I_Configurable.h>
 
 class FakeConfigurable: public I_Configurable
@@ -20,11 +18,21 @@ public:
     }
 };
 
+class FakeConfigurationContent: public I_ConfigurationContent
+{
+public:
+    virtual void setFocusOnFirstZone() {}
+    virtual void OKPressed() {}
+};
+
 class TestI_Configurable: public QObject
 {
     Q_OBJECT
 private slots:
     void destructor();
+    void configIsCreatedOnce();
+    void closeConfiguration();
+    void withoutDisplayer();
 
 public:
 

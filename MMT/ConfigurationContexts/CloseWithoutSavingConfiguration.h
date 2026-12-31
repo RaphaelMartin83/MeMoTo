@@ -32,7 +32,7 @@ private:
     QPushButton* m_SaveButton;
     QPushButton* m_CloseButton;
 
-    I_CloseWithoutSavingConfigurationListener* m_Listener;
+    I_CloseWithoutSavingConfigurationListener* m_Listener = nullptr;
 };
 
 #endif // CLOSEWITHOUTSAVINGCONFIGURATION_H

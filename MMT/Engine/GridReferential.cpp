@@ -1,5 +1,3 @@
-#include <qmath.h>
-
 #include "GridReferential.h"
 
 qint64 GridReferential::getGridDistance(const qint64& p_DistToTransform,
@@ -11,32 +9,32 @@ qint64 GridReferential::getGridDistance(const qint64& p_DistToTransform,
         return p_DistToTransform;
     }
 
-    qint64 l_Ret;
+    // Point of the grid just under the distance, which can be negative
+    qint64 l_Remainder = p_DistToTransform % s_SPAN;
+    if( l_Remainder < 0 )
+    {
+        l_Remainder += s_SPAN;
+    }
+    const qint64 l_Under = p_DistToTransform - l_Remainder;
+
+    qint64 l_Ret = l_Under;
     switch(p_roundness)
     {
     case GridReferential::eFindClosest:
     {
-        qreal l_RatioInSquare = qreal(p_DistToTransform) / qreal(s_SPAN);
-        l_RatioInSquare = l_RatioInSquare - qFloor(l_RatioInSquare);
-
-        if( l_RatioInSquare > 0.5 )
+        if( l_Remainder > (s_SPAN / 2) )
         {
-            l_Ret = ((p_DistToTransform / s_SPAN)+1) * s_SPAN;
-        }
-        else
-        {
-            l_Ret = (p_DistToTransform / s_SPAN) * s_SPAN;
+            l_Ret = l_Under + s_SPAN;
         }
         break;
     }
     case GridReferential::eFindDirectDown:
     {
-        l_Ret = (p_DistToTransform / s_SPAN) * s_SPAN;
         break;
     }
     case GridReferential::eFindDirectUp:
     {
-        l_Ret = ((p_DistToTransform / s_SPAN)+1) * s_SPAN;
+        l_Ret = l_Under + s_SPAN;
         break;
     }
     }

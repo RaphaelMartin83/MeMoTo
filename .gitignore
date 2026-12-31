@@ -2,7 +2,9 @@ CMakeLists.txt.user
 *.res
 **/build*
 !/toolchains/linux/build.sh
+!/toolchains/macosx/build.sh
 compile_commands.json
 .vscode
 .cache
 *.AppImage
+MeMoTo-macos.zip

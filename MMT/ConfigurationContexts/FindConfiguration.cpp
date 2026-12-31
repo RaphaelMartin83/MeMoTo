@@ -90,7 +90,8 @@ void FindConfiguration::escapePressed()
 }
 void FindConfiguration::OKPressed()
 {
-    if (nullptr != m_ItemAttributeComboBox &&
+    if (nullptr != m_Listener &&
+        nullptr != m_ItemAttributeComboBox &&
         nullptr != m_ItemTypeComboBox &&
         nullptr != m_OccurencesList->currentItem())
     {
@@ -102,11 +103,15 @@ void FindConfiguration::OKPressed()
 }
 void FindConfiguration::CancelPressed()
 {
-    m_Listener->findConfigurationCanceled();
+    if( nullptr != m_Listener )
+    {
+        m_Listener->findConfigurationCanceled();
+    }
 }
 void FindConfiguration::selectedItemChanged()
 {
-    if (nullptr != m_ItemAttributeComboBox &&
+    if (nullptr != m_Listener &&
+        nullptr != m_ItemAttributeComboBox &&
         nullptr != m_ItemTypeComboBox &&
         nullptr != m_OccurencesList->currentItem())
     {
@@ -124,7 +129,10 @@ void FindConfiguration::selectedTypeChanged(const QString& p_Type)
 {
     m_ItemAttributeComboBox->clear();
 
-    m_ItemAttributeComboBox->addItems(m_Listener->getFieldsOfType(p_Type));
+    if( nullptr != m_Listener )
+    {
+        m_ItemAttributeComboBox->addItems(m_Listener->getFieldsOfType(p_Type));
+    }
 
     this->updateOccurencesList();
 }
@@ -136,6 +144,11 @@ void FindConfiguration::selectedFieldChanged()
 void FindConfiguration::updateOccurencesList()
 {
     m_OccurencesList->clear();
+
+    if( nullptr == m_Listener )
+    {
+        return;
+    }
 
     QStringList l_FullData = m_Listener->getAllDataOfTypeAndField(m_ItemTypeComboBox->currentText(),
                                                                m_ItemAttributeComboBox->currentText());

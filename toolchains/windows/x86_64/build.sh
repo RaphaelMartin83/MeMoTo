@@ -24,4 +24,5 @@ ${MXE_USR_DIR}/bin/x86_64-w64-mingw32.static-cmake \
   -S /var/mmt/MMT/ \
   -B $(printenv OUTPUT_DIR)/build_winx86_64
 
-${MXE_USR_DIR}/bin/x86_64-w64-mingw32.static-cmake --build $(printenv OUTPUT_DIR)/build_winx86_64 --parallel
+# Without a number, make starts all the compilations at once and the machine runs out of memory
+${MXE_USR_DIR}/bin/x86_64-w64-mingw32.static-cmake --build $(printenv OUTPUT_DIR)/build_winx86_64 --parallel "$(nproc)"
