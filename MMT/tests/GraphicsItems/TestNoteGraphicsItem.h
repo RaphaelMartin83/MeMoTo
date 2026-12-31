@@ -8,6 +8,7 @@ private slots:
     void init();
     void textFits();
     void selection();
+    void foldedCorner();
     void configuration();
     void search();
     void json();

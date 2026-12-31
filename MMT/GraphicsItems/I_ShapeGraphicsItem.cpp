@@ -66,25 +66,22 @@ void I_ShapeGraphicsItem::select()
 
 void I_ShapeGraphicsItem::select(QPoint p_Pos)
 {
-    bool l_found = false;
-    m_isFullySelected = false;
+    m_SelectedHandlesDirection = this->findSide(p_Pos);
+    m_isFullySelected = (eConnectionDirection_None == m_SelectedHandlesDirection) && this->isItYou(p_Pos);
 
+    this->displaySelection();
+}
+eConnectDirection I_ShapeGraphicsItem::findSide(const QPoint& p_Pos) const
+{
+    eConnectDirection l_Ret = eConnectionDirection_None;
     for( const HandleGraphicsItem* i_handle: m_Handles )
     {
         if( i_handle->isItYou(p_Pos) )
         {
-            l_found = true;
-            m_SelectedHandlesDirection = i_handle->getHandlePosition();
+            l_Ret = i_handle->getHandlePosition();
         }
     }
-
-    if( !l_found && m_Shape->contains(p_Pos) )
-    {
-        m_isFullySelected = true;
-        m_SelectedHandlesDirection = eConnectionDirection_None;
-    }
-
-    this->displaySelection();
+    return l_Ret;
 }
 
 void I_ShapeGraphicsItem::unselect()
@@ -155,19 +152,7 @@ QString I_ShapeGraphicsItem::getConnectableName() const
 
 bool I_ShapeGraphicsItem::isItYou(QPoint p_Pos) const
 {
-    bool l_isItMe = false;
-
-    // First, check each handle perimeter
-    for(unsigned short i_handles=0U;
-        (i_handles < m_Handles.count()) && (false == l_isItMe);
-        i_handles++ )
-    {
-        l_isItMe = m_Handles[i_handles]->isItYou(p_Pos);
-    }
-
-    l_isItMe = m_Shape->contains(p_Pos);
-
-    return l_isItMe;
+    return m_Shape->contains(p_Pos);
 }
 
 bool I_ShapeGraphicsItem::isSelected() const

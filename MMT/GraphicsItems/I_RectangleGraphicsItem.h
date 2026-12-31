@@ -24,6 +24,9 @@ public:
     void setSize(const QSize& p_Size);
     QSize getSize() const;
 
+    // I_Selectable interface
+    bool isItYou(QPoint p_Pos) const;
+
     // I_Connectable interface
     virtual QRect getCollisionRectangle() const;
 
@@ -35,6 +38,8 @@ protected:
     // I_ShapeGraphicsItem
     void updateShape();
     void setupHandles();
+    // A corner is on two sides
+    eConnectDirection findSide(const QPoint& p_Pos) const;
     void resizeTo(eConnectDirection p_Side, QPoint p_Pos);
     // There are too many connections to show them all: there is an arrow on each side instead, like on the states
     void displaySelection();

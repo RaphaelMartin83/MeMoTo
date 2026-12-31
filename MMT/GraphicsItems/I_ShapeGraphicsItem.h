@@ -47,6 +47,8 @@ protected:
     // Gives its size to the shape
     virtual void updateShape() = 0;
     virtual void setupHandles() = 0;
+    // The one to resize when p_Pos is selected, or none. By default, the one of the closest handle.
+    virtual eConnectDirection findSide(const QPoint& p_Pos) const;
     // p_Side is the one which is moved to p_Pos
     virtual void resizeTo(eConnectDirection p_Side, QPoint p_Pos) = 0;
     // Shows what can be moved. By default, these are the handles used for the connections.

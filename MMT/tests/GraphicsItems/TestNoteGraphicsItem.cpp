@@ -77,6 +77,22 @@ void TestNoteGraphicsItem::selection()
     QCOMPARE(f.m_Diagram.m_changedCount, 0U);
 }
 
+void TestNoteGraphicsItem::foldedCorner()
+{
+    // Can be used to resize, even if nothing is drawn there
+    Fixture f;
+    QVERIFY(f.m_Item->isItYou(QPoint(1078, 962)));
+    f.m_Item->select(QPoint(1078, 962));
+    QCOMPARE(visibleArrows(*f.m_Item), 2);
+    f.m_Item->move(QPoint(1140, 900));
+    QCOMPARE(f.m_Item->getCollisionRectangle(), QRect(920, 900, 220, 140));
+
+    // Stays on the grid when it grows for its text
+    f.m_Item->setText(QString("line\n").repeated(20));
+    QCOMPARE(f.m_Item->getCollisionRectangle().left() % 20, 0);
+    QCOMPARE(f.m_Item->getCollisionRectangle().top() % 20, 0);
+}
+
 void TestNoteGraphicsItem::configuration()
 {
     Fixture f;
