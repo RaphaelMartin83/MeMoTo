@@ -103,9 +103,44 @@ What is imported is added below the current diagram, and can be undone. Mermaid 
   - ARM64: `docker run -v my_memoto_repo:/var/mmt ghcr.io/raphaelmartin83/memoto_linux_arm64`
   - If you don't have access to the docker image, build the Qt toolchain from [toolchains/Dockerfile](toolchains/Dockerfile), then build the matching image using `toolchains/linux/<arch>/Dockerfile`.
 
+## macOS
+
+The macOS application is compiled, packaged and signed from linux, no Mac is needed:
+
+```sh
+docker build -t memoto_macosx -f toolchains/macosx/Dockerfile toolchains/macosx/
+docker run --rm -v my_memoto_repo:/var/mmt memoto_macosx
+```
+
+This writes `MeMoTo-macos.zip` in the repository. [toolchains/macosx/build.sh](toolchains/macosx/build.sh) does the following:
+
+1. Compiles MeMoTo for Intel and Apple processors, then gathers both in a single `MeMoTo.app`
+2. Copies Qt into the application with macdeployqt
+3. Signs the application with [rcodesign](https://github.com/indygreg/apple-platform-rs), which does the same job as Apple's codesign but runs on linux
+4. Compresses the application. There is no .dmg because the tool which creates them only exists on macOS
+
+The github action does the same on each pull request, and adds the file to the release when a tag `v*` is pushed.
+
+### Signature
+
+The signature is "ad-hoc": it is free and needs no Apple account. It proves that the application was not modified, but not who made it. This is why macOS asks the users to approve MeMoTo the first time they open it.
+
+Removing this warning requires the [Apple Developer Program](https://developer.apple.com/programs/) (99 USD per year). With it, in [toolchains/macosx/build.sh](toolchains/macosx/build.sh):
+
+1. Create a "Developer ID Application" certificate, exported as a .p12 file, and an App Store Connect API key, converted with `rcodesign encode-app-store-connect-api-key`
+2. Replace the signature with `rcodesign sign --for-notarization --p12-file <certificate.p12> --p12-password-file <password file> MeMoTo.app`
+3. Then, before compressing the application, send it to Apple with `rcodesign notary-submit --api-key-file <key.json> --staple MeMoTo.app`
+
+These steps were not tested. Never commit the certificate, its password or the key: use the secrets of github.
+
 # How to install
 
 - On windows, MeMoTo is static so you just download and run the executable file.
+- On macOS 11 or newer, Intel or Apple processor:
+  - Download `MeMoTo-macos.zip` from the releases page, open it and move MeMoTo to your Applications folder.
+  - Open MeMoTo. The first time, macOS refuses because MeMoTo is not registered at Apple: close the message.
+  - Go to System Settings > Privacy & Security, click on "Open Anyway" next to the message about MeMoTo, and confirm with your password. The button disappears after about an hour: open MeMoTo again to get it back.
+  - On macOS 14 or older, you can also right click on MeMoTo and choose Open.
 - On linux based distributions:
   - MeMoTo is an appimage so you just download and run the appimage.
   - You can also use [appman](https://github.com/ivan-hc/AppMan) and install memoto with command: appman -i memoto

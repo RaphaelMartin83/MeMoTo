@@ -58,24 +58,24 @@ public:
     void hideDropView();
 
     // I_SaveFileConfigurationListener
-    virtual void fileSelectedForSaving(QString p_File);
-    virtual void fileSavingCanceled();
+    virtual void fileSelectedForSaving(QString p_File) override;
+    virtual void fileSavingCanceled() override;
 
     // I_LoadFileConfigurationListener
-    void fileSelectedForLoading(QString p_File);
-    void fileLoadingCanceled();
+    void fileSelectedForLoading(QString p_File) override;
+    void fileLoadingCanceled() override;
 
     // I_CloseWithoutSavingConfigurationListener
-    void saveBeforeClosing();
-    void closeAndDropChanges();
+    void saveBeforeClosing() override;
+    void closeAndDropChanges() override;
 
     // I_ExportConfigurationListener
-    void fileSelectedForExport(ExportFormat p_Format, QString p_File);
-    void exportCanceled();
+    void fileSelectedForExport(ExportFormat p_Format, QString p_File) override;
+    void exportCanceled() override;
 
     // I_ImportConfigurationListener
-    void fileSelectedForImport(QString p_File);
-    void importCanceled();
+    void fileSelectedForImport(QString p_File) override;
+    void importCanceled() override;
 
 private slots:
     void NextButtonPressed();
