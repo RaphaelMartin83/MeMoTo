@@ -14,7 +14,7 @@
 QString MeMoToApplication::sm_DefaultDiagram("");
 QString MeMoToApplication::sm_OutputString("");
 QString MeMoToApplication::sm_MermaidOutput("");
-QString MeMoToApplication::sm_MermaidInput("");
+QStringList MeMoToApplication::sm_MermaidInputs;
 QString MeMoToApplication::sm_FocusOn("");
 quint32 MeMoToApplication::sm_Period(60000);
 QString MeMoToApplication::sm_ServerIP("");
@@ -80,6 +80,10 @@ QString MeMoToApplication::SharedFileExtension()
 {
     return QString(".memos");
 }
+QString MeMoToApplication::MermaidFileExtension()
+{
+    return QString(".mmd");
+}
 
 bool MeMoToApplication::isServer()
 {
@@ -137,9 +141,9 @@ bool MeMoToApplication::isExportAsked()
     return ("" != getPNGToCreate()) || ("" != getMermaidToCreate());
 }
 
-const QString& MeMoToApplication::getMermaidToImport()
+const QStringList& MeMoToApplication::getMermaidToImport()
 {
-    return sm_MermaidInput;
+    return sm_MermaidInputs;
 }
 
 const QString& MeMoToApplication::getServerIP()
@@ -293,7 +297,20 @@ const QString& MeMoToApplication::getFileName() const
 
 void MeMoToApplication::displayModeFileUpdateTick()
 {
-    MeMoToApplication::loadDiagrams();
+    if( "" == m_MermaidFileName )
+    {
+        MeMoToApplication::loadDiagrams();
+        return;
+    }
+
+    // Importing adds to what is already there
+    QJsonObject l_Before;
+    MeMoToApplication::getApplicationData(l_Before);
+    MeMoToApplication::setApplicationData(QJsonObject());
+    if( -1 == importMermaid(m_MermaidFileName) )
+    {
+        MeMoToApplication::setApplicationData(l_Before);
+    }
 }
 
 void MeMoToApplication::closeAsked()
@@ -310,7 +327,7 @@ void MeMoToApplication::createAndHandleArguments()
     l_Parser.addVersionOption();
 
     // The file to open
-    l_Parser.addPositionalArgument("file", "File to open");
+    l_Parser.addPositionalArgument("file", "File to open. A mermaid file (" + MermaidFileExtension() + ") is imported, it will not be modified");
 
     // The options
     QCommandLineOption l_SvgOutputOption("output-svg",
@@ -375,7 +392,6 @@ void MeMoToApplication::createAndHandleArguments()
     // Retrieve value arguments
     sm_OutputString = l_Parser.value(l_SvgOutputOption);
     sm_MermaidOutput = l_Parser.value(l_MermaidOutputOption);
-    sm_MermaidInput = l_Parser.value(l_MermaidInputOption);
     sm_DefaultDiagram = l_Parser.value(l_DefaultDiagram);
     sm_FocusOn = l_Parser.value(l_FocusOption);
 
@@ -391,7 +407,19 @@ void MeMoToApplication::createAndHandleArguments()
     QStringList l_PositionalArguments = l_Parser.positionalArguments();
     if( l_PositionalArguments.count() >= 1 )
     {
-        m_FileName = l_PositionalArguments[0];
+        if( l_PositionalArguments[0].endsWith(MermaidFileExtension(), Qt::CaseInsensitive) )
+        {
+            m_MermaidFileName = l_PositionalArguments[0];
+            sm_MermaidInputs.append(m_MermaidFileName);
+        }
+        else
+        {
+            m_FileName = l_PositionalArguments[0];
+        }
+    }
+    if( "" != l_Parser.value(l_MermaidInputOption) )
+    {
+        sm_MermaidInputs.append(l_Parser.value(l_MermaidInputOption));
     }
 
     // Check if optionnal values have been given depending on context
@@ -423,20 +451,21 @@ bool MeMoToApplication::loadFileIfNeeded()
 
 bool MeMoToApplication::importMermaidIfNeeded()
 {
-    if( "" == getMermaidToImport() )
+    bool l_Ret = true;
+    for( const QString& i_file: getMermaidToImport() )
     {
-        return true;
+        const int l_diagram = importMermaid(i_file);
+        if( -1 == l_diagram )
+        {
+            l_Ret = false;
+        }
+        else
+        {
+            // What has been imported is what has to be displayed or exported
+            sm_DefaultDiagram = sm_Diagrams[l_diagram]->getSerializableName();
+        }
     }
-
-    const int l_diagram = importMermaid(getMermaidToImport());
-    if( -1 == l_diagram )
-    {
-        return false;
-    }
-
-    // What has been imported is what has to be displayed or exported
-    sm_DefaultDiagram = sm_Diagrams[l_diagram]->getSerializableName();
-    return true;
+    return l_Ret;
 }
 
 void MeMoToApplication::focusItemIfAsked()

@@ -436,8 +436,12 @@ void I_DiagramContainer::showDiagram()
 
 void I_DiagramContainer::setUnfocused()
 {
+    // Otherwise the view shows something else, and the position may have been chosen by an import
+    if( m_isFocused )
+    {
+        m_CurrentPosition = m_View->mapToScene(m_View->viewport()->rect().center());
+    }
     m_isFocused = false;
-    m_CurrentPosition = m_View->mapToScene(m_View->viewport()->rect().center());
 }
 
 void I_DiagramContainer::setCurrentPosition(QPointF p_Position)

@@ -40,6 +40,8 @@ Let's assume you are developing a critical/complex system and need code to be ge
 
 ### MeMoTo can also be run with commands
 
+MeMoTo opens the file given as argument. If it is a mermaid file (.mmd), it is imported: saving asks for a .memoto file, so the mermaid one is not modified.
+
 - --help
 - --version
 - --output-svg (headless print svg from diagram and close)

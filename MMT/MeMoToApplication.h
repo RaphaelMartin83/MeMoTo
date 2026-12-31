@@ -26,6 +26,7 @@ public:
 
     static QString FileExtension();
     static QString SharedFileExtension();
+    static QString MermaidFileExtension();
 
     static bool isServer();
     static bool isReadOnly();
@@ -35,7 +36,8 @@ public:
     static const QString& getMermaidToCreate();
     // The application only writes files, without any window
     static bool isExportAsked();
-    static const QString& getMermaidToImport();
+    // The given file if it is a mermaid one, then the one of the import option
+    static const QStringList& getMermaidToImport();
     static const QString& getServerIP();
     static const quint16& getServerPort();
     static const quint16& getCollaborativePort();
@@ -67,7 +69,7 @@ private:
     void createAndHandleArguments();
     // Returns false if there was a file to load, but it failed
     bool loadFileIfNeeded();
-    // Same, for the mermaid file to add
+    // Same, for the mermaid files to add
     bool importMermaidIfNeeded();
     static void focusItemIfAsked();
     static void autoConnectIfAsked();
@@ -80,7 +82,7 @@ private:
 
     static QString sm_OutputString;
     static QString sm_MermaidOutput;
-    static QString sm_MermaidInput;
+    static QStringList sm_MermaidInputs;
     static QString sm_DefaultDiagram;
     static QString sm_FocusOn;
     static quint32 sm_Period;
@@ -103,6 +105,8 @@ private:
     static bool sm_isAutoconnect;
 
     QString m_FileName;
+    // Instead of m_FileName when a mermaid file is opened: it must not be overwritten when saving
+    QString m_MermaidFileName;
 
     static QTimer* sm_Timer;
 };

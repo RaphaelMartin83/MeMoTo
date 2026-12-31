@@ -39,4 +39,9 @@ private slots:
     void importMermaidFailure_data();
     void importMermaidFailure();
     void importMermaidAndOpen();
+    void openMermaidFile_data();
+    void openMermaidFile();
+    void openInvalidMermaidFile();
+    void openMermaidFileAndImport();
+    void displayMermaidFile();
 };

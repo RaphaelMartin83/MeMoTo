@@ -247,6 +247,38 @@ void TestMainWindow::toolsAreVisible()
     s_Window->resize(l_Size);
 }
 
+void TestMainWindow::toolsStartAtTheTop()
+{
+    const QScrollBar* l_Bar = findToolBoxView()->verticalScrollBar();
+    const QSize l_Size = s_Window->size();
+    s_Window->resize(s_Window->minimumSizeHint());
+    for( unsigned int i_diagram: {0U, 1U} )
+    {
+        findToolBoxView()->verticalScrollBar()->setValue(l_Bar->maximum());
+        s_Window->switchToContext(i_diagram, true);
+        QTRY_VERIFY(l_Bar->isVisible());
+        QCOMPARE(l_Bar->value(), l_Bar->minimum());
+    }
+    s_Window->resize(l_Size);
+
+    // As well when the window opens
+    MainWindow l_New;
+    l_New.initGUI(QIcon());
+    FirstDiagram l_Diagram;
+    l_New.addDiagram(&l_Diagram);
+    l_New.switchToContext(0U, true);
+    l_New.show();
+    QCoreApplication::processEvents();
+    for( const QGraphicsView* i_view: l_New.findChildren<QGraphicsView*>() )
+    {
+        if( nullptr == dynamic_cast<const DiagramGraphicsView*>(i_view) )
+        {
+            QVERIFY(i_view->verticalScrollBar()->maximum() > i_view->verticalScrollBar()->minimum());
+            QCOMPARE(i_view->verticalScrollBar()->value(), i_view->verticalScrollBar()->minimum());
+        }
+    }
+}
+
 void TestMainWindow::switchDiagram()
 {
     const QGraphicsView* l_ToolBoxView = findToolBoxView();
