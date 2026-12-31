@@ -7,6 +7,9 @@ NamespaceConfiguration::NamespaceConfiguration()
     l_NameLabel->setFixedHeight(30);
     m_NameEdit = new ConfigLineEdit(static_cast<I_ConfigLineEditListener*>(this));
 
+    // Without a fixed height, it would share the free space with the empty widget
+    QLabel* l_ColorLabel = new QLabel("Color:");
+    l_ColorLabel->setFixedHeight(30);
     m_ColorSelection = new QComboBox();
     m_ColorSelection->addItems(QColor::colorNames());
 
@@ -17,7 +20,7 @@ NamespaceConfiguration::NamespaceConfiguration()
     QGridLayout* l_Layout = new QGridLayout();
     l_Layout->addWidget(l_NameLabel, 0, 0, 1, -1, Qt::Alignment());
     l_Layout->addWidget(m_NameEdit, 1, 0, 1, -1, Qt::Alignment());
-    l_Layout->addWidget(new QLabel("Color:"), 2, 0, 1, -1, Qt::Alignment());
+    l_Layout->addWidget(l_ColorLabel, 2, 0, 1, -1, Qt::Alignment());
     l_Layout->addWidget(m_ColorSelection, 3, 0, 1, -1, Qt::Alignment());
     l_Layout->addWidget(l_CancelButton, 4, 0, 1, 1, Qt::Alignment());
     l_Layout->addWidget(l_OKButton, 4, 1, 1, 1, Qt::Alignment());

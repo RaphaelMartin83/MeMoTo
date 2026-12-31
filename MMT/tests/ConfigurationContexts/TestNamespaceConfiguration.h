@@ -7,6 +7,7 @@ class TestNamespaceConfiguration: public QObject
 private slots:
     void fields();
     void focus();
+    void staysAtTheTop();
     void okAndCancel();
     void noListener();
 };

@@ -33,6 +33,18 @@ void TestNamespaceConfiguration::focus()
     QCOMPARE(findUnderLabel<QLineEdit>(l_Config, "Name:")->selectedText(), QString("Farm"));
 }
 
+void TestNamespaceConfiguration::staysAtTheTop()
+{
+    // Whatever the height of the window
+    NamespaceConfiguration l_Config;
+    l_Config.resize(l_Config.sizeHint());
+    l_Config.show();
+    const int l_bottom = findButton(l_Config, "OK")->geometry().bottom();
+    l_Config.resize(l_Config.width(), 1000);
+    QCoreApplication::processEvents();
+    QVERIFY(findButton(l_Config, "OK")->geometry().bottom() <= l_bottom);
+}
+
 void TestNamespaceConfiguration::okAndCancel()
 {
     NamespaceConfiguration l_Config;
